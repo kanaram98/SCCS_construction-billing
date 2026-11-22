@@ -11,12 +11,14 @@ import DeleteIcon from '@mui/icons-material/DeleteOutlined';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import EditIcon from '@mui/icons-material/EditOutlined';
 import LibraryAddIcon from '@mui/icons-material/LibraryAddOutlined';
+import { useMeasurementGuard } from '../measurements/useMeasurementGuard.js';
 import { useBilling } from '../../state/BillingContext.jsx';
 import { useUndoable } from '../../hooks/useUndoable.js';
 import { ActionMenu, useConfirm } from '../../components/ui';
 import RenameDialog from '../../components/ui/RenameDialog.jsx';
 import { billStyleOf, countSectionItems, getSectionTotal } from '../../domain/calculations.js';
 import { formatCurrency } from '../../domain/formatters.js';
+import { isSheet } from '../../domain/bill-kinds.js';
 import { tr as t, trn } from '../../i18n/translate.js';
 import { isEntryLocked, lockState } from '../../domain/bill-guard.js';
 import AreaPanel from './AreaPanel.jsx';
@@ -33,6 +35,7 @@ export default function FloorPanel({ section, sections, disclosure, levelName, s
   const readOnly = isEntryLocked(bill); // ready, submitted or cancelled: no adding or changing floors and rooms
   const confirm = useConfirm();
   const undoable = useUndoable();
+  const guard = useMeasurementGuard();
   const [renaming, setRenaming] = useState(disclosure.renameId === section.id); // a fresh copy opens its rename box at once
   useEffect(() => { if (disclosure.renameId === section.id) disclosure.askToRename(''); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const index = sections.indexOf(section);
@@ -62,6 +65,7 @@ export default function FloorPanel({ section, sections, disclosure, levelName, s
   const itemCount = countSectionItems(section);
 
   async function deleteSection() {
+    if (guard(section.areas.flatMap((area) => area.items.map((entry) => entry.id)))) return;
     if (section.areas.length) {
       const confirmed = await confirm({
         title: t('Delete {name}?', { name: section.name }),
@@ -84,7 +88,7 @@ export default function FloorPanel({ section, sections, disclosure, levelName, s
             {trn(section.areas.length, '{count} area', '{count} areas')} · {trn(itemCount, '{count} entry', '{count} entries')}
           </Typography>
         </Box>
-        <Typography variant="subtitle1" color="primary" sx={{ whiteSpace: 'nowrap' }}>{formatCurrency(getSectionTotal(section, data.rates, billStyleOf(bill)))}</Typography>
+        {!isSheet(bill) && <Typography variant="subtitle1" color="primary" sx={{ whiteSpace: 'nowrap' }}>{formatCurrency(getSectionTotal(section, data.rates, billStyleOf(bill)))}</Typography>}
         {!readOnly && <ActionMenu
           label={t('Actions for {name}', { name: section.name })}
           items={[

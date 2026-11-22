@@ -9,17 +9,18 @@ import { calculateFeetInches } from '../../domain/measurements.js';
 import { tr as t } from '../../i18n/translate.js';
 
 const OPERATIONS = [
+  { id: 'convert', label: 'Convert' },
   { id: 'add', label: 'A + B' },
   { id: 'sub', label: 'A − B' },
   { id: 'area', label: 'A × B (area)' },
-  { id: 'perimeter', label: 'Perimeter' },
-  { id: 'convert', label: 'Convert' }
+  { id: 'perimeter', label: 'Perimeter' }
 ];
 
 const CONVERSIONS = [
-  { id: 'ft-m', label: 'ft.in → metres', hint: 'e.g. 15.4' },
   { id: 'm-ft', label: 'metres → ft.in', hint: 'e.g. 4.5' },
-  { id: 'sqft-sqm', label: 'sqft → sqm', hint: 'e.g. 120' },
+  { id: 'cm-ft', label: 'cm → ft.in', hint: 'e.g. 150' },
+  { id: 'mm-ft', label: 'mm → ft.in', hint: 'e.g. 2400' },
+  { id: 'in-ft', label: 'inches → ft.in', hint: 'e.g. 54' },
   { id: 'sqm-sqft', label: 'sqm → sqft', hint: 'e.g. 12' }
 ];
 
@@ -37,8 +38,8 @@ export default function FeetInchCalculator({ open, targets = [], onUse, onUseQua
 }
 
 function Body({ targets, onUse, onUseQuantity, onClose }) {
-  const [operation, setOperation] = useState('add');
-  const [conversion, setConversion] = useState('ft-m');
+  const [operation, setOperation] = useState('convert');
+  const [conversion, setConversion] = useState('m-ft');
   const [a, setA] = useState('');
   const [b, setB] = useState('');
   const result = calculateFeetInches(operation, conversion, a, b);

@@ -28,6 +28,7 @@ import { tr as t } from './i18n/translate.js';
 const loaders = {
   entry: () => import('./features/entry/EntryPage.jsx'),
   bills: () => import('./features/bills/BillsPage.jsx'),
+  measurements: () => import('./features/measurements/MeasurementsPage.jsx'),
   settings: () => import('./features/settings/SettingsPage.jsx'),
   rates: () => import('./features/rates/RatesPage.jsx'),
   history: () => import('./features/bills/BillHistoryPage.jsx'),
@@ -40,6 +41,7 @@ const loaders = {
 };
 const EntryPage = lazy(loaders.entry);
 const BillsPage = lazy(loaders.bills);
+const MeasurementsPage = lazy(loaders.measurements);
 const SettingsPage = lazy(loaders.settings);
 const RatesPage = lazy(loaders.rates);
 const BillHistoryPage = lazy(loaders.history);
@@ -65,6 +67,7 @@ function usePrefetchPages() {
 const PAGES = {
   [VIEWS.home]: HomePage,
   [VIEWS.bills]: BillsPage,
+  [VIEWS.measurements]: MeasurementsPage,
   [VIEWS.entry]: EntryPage,
   [VIEWS.settings]: SettingsPage,
   [VIEWS.rates]: RatesPage,

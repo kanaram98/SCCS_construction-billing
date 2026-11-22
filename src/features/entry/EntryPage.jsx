@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import ReceiptLongIcon from '@mui/icons-material/ReceiptLongOutlined';
 import Collapse from '@mui/material/Collapse';
 import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
@@ -19,14 +20,16 @@ import StraightenIcon from '@mui/icons-material/Straighten';
 import { useBilling } from '../../state/BillingContext.jsx';
 import { BottomActionBar, EmptyState, IssuesAlert, TextField, useNotify } from '../../components/ui';
 import { countSearchResults, searchEntries } from '../../domain/entry-search.js';
-import { countBillContents, getBillTotals } from '../../domain/calculations.js';
+import { countBillContents, countUnpriced, getBillTotals } from '../../domain/calculations.js';
 import { getBillValidation } from '../../domain/validation.js';
 import { formatCurrency } from '../../domain/formatters.js';
-import { billLabel, isEstimate } from '../../domain/bill-kinds.js';
+import { billLabel, isEstimate, isSheet } from '../../domain/bill-kinds.js';
+import { sheetsForBill } from '../../domain/sheet-billing.js';
 import { VIEWS } from '../../config/app.js';
 import { tr as t, trn } from '../../i18n/translate.js';
 import { useEntryDisclosure } from './useEntryDisclosure.js';
 import FloorBar from './FloorBar.jsx';
+import AssignRatesPage from '../measurements/AssignRatesPage.jsx';
 import FloorPanel from './FloorPanel.jsx';
 import AreaPanel from './AreaPanel.jsx';
 import TemplatesDialog from './TemplatesDialog.jsx';
@@ -46,8 +49,12 @@ function lockMessage(state) {
   return t('This bill is ready. Use Back to draft to change it.');
 }
 
-export default function EntryPage({ onNavigate }) {
+export default function EntryPage({ onNavigate, focus = {} }) {
   const { data, bill, actions } = useBilling();
+  /** A measurement sheet: floors, rooms and measurements, with no prices. */
+  const sheet = isSheet(bill);
+  const sheetsOfProject = useMemo(() => (sheet ? [] : sheetsForBill(data.sheets, bill)), [sheet, data.sheets, bill]);
+  const [fromSheetOpen, setFromSheetOpen] = useState(Boolean(focus.fromSheet));
   const notify = useNotify();
   const operations = useBillOperations({ onNavigate });
   const readOnly = isEntryLocked(bill);
@@ -91,6 +98,22 @@ export default function EntryPage({ onNavigate }) {
     setSearchOpen((open) => !open);
   }
 
+  // Nothing but the blank starter bill: there is no bill to enter measurements in yet.
+  if (!sheet && data.bills.length === 0) {
+    return (
+      <EmptyState
+        icon={<ReceiptLongIcon />}
+        title={t('No bill yet')}
+        description={t('Create a bill from the Bills page, or measure the work first in Measurements and make a bill from it.')}
+        action={<Button variant="contained" onClick={() => onNavigate(VIEWS.bills)}>{t('Go to Bills')}</Button>}
+      />
+    );
+  }
+
+  if (fromSheetOpen && sheetsOfProject.length > 0) {
+    return <AssignRatesPage sheets={sheetsOfProject} initialSheetId={focus.fromSheet} onBack={() => setFromSheetOpen(false)} />;
+  }
+
   return (
     <section>
       {/* Compact header: which bill, and its total */}
@@ -101,27 +124,27 @@ export default function EntryPage({ onNavigate }) {
           </Typography>
           <Typography variant="h6" component="h1" noWrap>{bill.client || t('No client')}</Typography>
         </Box>
-        <Box sx={{ textAlign: 'right' }}>
+        {!sheet && <Box sx={{ textAlign: 'right' }}>
           <Typography variant="caption" color="text.secondary" component="div">{t('Total')}</Typography>
           <Typography variant="h6" color="primary" sx={{ whiteSpace: 'nowrap' }}>{formatCurrency(totals.total)}</Typography>
-        </Box>
+        </Box>}
       </Stack>
 
-      <BillStatusBar onNavigate={onNavigate} ops={operations.cardProps(bill)} />
+      {!sheet && <BillStatusBar onNavigate={onNavigate} ops={operations.cardProps(bill)} />}
       {operations.dialogs}
 
-      <Paper variant="outlined" sx={{ mb: 1.5 }}>
+      {!sheet && <Paper variant="outlined" sx={{ mb: 1.5 }}>
         <Tabs value={tab} onChange={(_event, value) => setTab(value)} variant="fullWidth">
           <Tab value={TABS.measure} label={t('Measurements')} sx={{ minHeight: 44 }} />
           <Tab value={TABS.amounts} label={isEstimate(bill) ? t('Amounts') : t('Amounts & payments')} sx={{ minHeight: 44 }} />
         </Tabs>
-      </Paper>
+      </Paper>}
 
       {bill.isSample && (
         <Alert severity="info" sx={{ mb: 1.5 }}>{t('This is a sample bill to explore. Delete it from Bills when you are done.')}</Alert>
       )}
 
-      {tab === TABS.amounts ? (
+      {!sheet && tab === TABS.amounts ? (
         <>
           <IssuesAlert issues={errors} suffix={t('to fix before export')} />
           <AmountsCard />
@@ -163,6 +186,13 @@ export default function EntryPage({ onNavigate }) {
           </Collapse>
 
           {counts.items > 0 && <IssuesAlert issues={errors} suffix={t('to fix before export')} />}
+          {!sheet && countUnpriced(bill) > 0 && (
+            <Alert severity="warning" sx={{ mb: 1.5 }}>{trn(countUnpriced(bill), '{count} measurement has no work item yet. It is on the measurement sheet but not on the bill. Open a room and assign a work to it.', '{count} measurements have no work item yet. They are on the measurement sheet but not on the bill. Open a room and assign a work to them.')}</Alert>
+          )}
+
+          {!readOnly && sheetsOfProject.length > 0 && (
+            <Button fullWidth variant="outlined" startIcon={<StraightenIcon />} onClick={() => setFromSheetOpen(true)} sx={{ mb: 1.5 }}>{t('Add from a measurement sheet')}</Button>
+          )}
 
           {results ? (
             <SearchResults results={results} sections={sections} onCopied={showResult} onClear={() => setQuery('')} query={query} />
@@ -202,8 +232,8 @@ export default function EntryPage({ onNavigate }) {
       {sections.length > 0 && (
         <BottomActionBar>
           <Box sx={{ minWidth: 0 }}>
-            <Typography variant="caption" color="text.secondary" component="div" noWrap>{t('Grand total')}</Typography>
-            <Typography variant="h6" color="primary" noWrap>{formatCurrency(totals.total)}</Typography>
+            <Typography variant="caption" color="text.secondary" component="div" noWrap>{sheet ? t('Measurements') : t('Grand total')}</Typography>
+            <Typography variant="h6" color="primary" noWrap>{sheet ? counts.items : formatCurrency(totals.total)}</Typography>
           </Box>
           <Button variant="contained" startIcon={<PictureAsPdfIcon />} onClick={() => onNavigate(VIEWS.print)}>{t('Review PDF')}</Button>
         </BottomActionBar>

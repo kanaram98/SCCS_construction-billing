@@ -172,6 +172,9 @@ export function calculateFeetInches(operation, conversion, a, b) {
     const number = plain(value);
     if (number === null || number < 0) return { error: tr('Enter a number.') };
     if (conversion === 'm-ft') { const text = metresToFeetInches(number); return { lines: [`${number} m = ${formatDimension(text)}`], text }; }
+    if (conversion === 'cm-ft') { const text = metresToFeetInches(number / 100); return { lines: [`${number} cm = ${formatDimension(text)}`], text }; }
+    if (conversion === 'mm-ft') { const text = metresToFeetInches(number / 1000); return { lines: [`${number} mm = ${formatDimension(text)}`], text }; }
+    if (conversion === 'in-ft') { const text = inchesToText(number); return { lines: [`${number} in = ${formatDimension(text)}`], text }; }
     if (conversion === 'sqft-sqm') return { lines: [`${number} sqft = ${sqftToSqm(number)} sqm`] };
     return { lines: [`${number} sqm = ${sqmToSqft(number)} sqft`] };
   }

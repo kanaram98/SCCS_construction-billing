@@ -115,3 +115,18 @@ export function cancelInvite({ db, fs }, wid, email) {
 export function removeMember({ db, fs }, wid, uid) {
   return fs.deleteDoc(fs.doc(db, docPath(wid, 'members', uid)));
 }
+
+/** Admin: make another member an admin, or a contractor again. The owner of the workspace cannot be changed (see firestore.rules). */
+export function setMemberRole({ db, fs }, wid, member, role) {
+  return fs.setDoc(fs.doc(db, docPath(wid, 'members', member.uid)), {
+    uid: member.uid, name: member.name, email: member.email, role, addedAt: member.addedAt, syncedAt: fs.serverTimestamp()
+  });
+}
+
+/** Calls `onRole(role)` now and whenever this member's role changes (an admin gave or took away admin). Returns the unsubscribe. */
+export function watchMemberRole({ db, fs }, wid, uid, onRole) {
+  return fs.onSnapshot(fs.doc(db, docPath(wid, 'members', uid)), (snapshot) => {
+    const role = snapshot.data()?.role;
+    if (role) onRole(role);
+  }, () => {});
+}

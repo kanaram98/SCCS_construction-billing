@@ -30,6 +30,11 @@ export function createBill(number = '1', { gstEnabled = false } = {}) {
   };
 }
 
+/** A measurement sheet (a sheet of the project's work as measured, with no prices). */
+export function createSheet(number = '1') {
+  return { ...createBill(number), kind: 'measurement', billStyle: 'entry' };
+}
+
 export function createSection(name, areas = []) {
   return { id: newId(), name, areas };
 }
@@ -58,6 +63,14 @@ export function createItem(rate, values = {}) {
 }
 
 /** Copies items with fresh ids. */
+/**
+ * A measurement with no work item yet. `type` is how it is measured (area, length, perimeter ...), `name` what it is
+ * ("Door 1"). It has no price (rate 0) and carries `measureOnly` until a work is assigned to it.
+ */
+export function createMeasurement({ name, type, unit }, values = {}) {
+  return createItem({ id: '', name, unit, type, rate: 0 }, { ...values, measureOnly: true });
+}
+
 export function cloneItems(items = []) {
   // An item of a final bill is detached from its rate; the copy follows the live rate again.
   const fresh = new Map(items.map((item) => [item.id, newId()]));

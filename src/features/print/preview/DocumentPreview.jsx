@@ -68,7 +68,7 @@ export default function DocumentPreview({
       className={['paper', 'print-document', repeatHeader && 'paper-header-repeat', className].filter(Boolean).join(' ')}
       style={pageStyle}
     >
-      {billStatus(bill) === 'draft' && <div className="draft-stamp" aria-hidden="true">{t('DRAFT')}</div>}
+      {billStatus(bill) === 'draft' && bill.kind !== 'measurement' && <div className="draft-stamp" aria-hidden="true">{t('DRAFT')}</div>}
       <header className="paper-header">{header}</header>
       <table>
         <thead>

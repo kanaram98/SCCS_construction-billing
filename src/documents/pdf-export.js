@@ -255,6 +255,6 @@ export async function exportBillPdf(bill, rates, firm, printSettings, { shareTex
   });
 
   if (settings.pageNumbers) drawPageNumbers(doc, settings);
-  if (billStatus(bill) === 'draft') drawDraftStamp(doc);
+  if (billStatus(bill) === 'draft' && bill.kind !== 'measurement') drawDraftStamp(doc);
   await deliverPdf(doc, bill, { shareText });
 }

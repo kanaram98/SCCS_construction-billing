@@ -13,7 +13,7 @@ import { EmptyState } from '../../components/ui';
 import { getExportErrors } from '../../domain/validation.js';
 import { PRINT_DOCUMENTS, getSelectedDocuments, isSignatureVisible } from '../../domain/print-settings.js';
 import { usePdfExport } from './usePdfExport.js';
-import { getRunningAccount } from '../../domain/bill-kinds.js';
+import { getRunningAccount, isSheet } from '../../domain/bill-kinds.js';
 import BillPicker from './BillPicker.jsx';
 import { firmForBill } from '../../domain/bill-final.js';
 import PrintPageStyle from './PrintPageStyle.jsx';
@@ -33,7 +33,10 @@ export default function PrintPage({ focus = {} }) {
   const { data, bill: activeBill, actions } = useBilling();
   /** Any bill can be printed, not only the open one (older bills, a bill found from its ⋮ menu). */
   const [pickedId, setPickedId] = useState(focus.billId || '');
-  const bill = data.bills.find((entry) => entry.id === pickedId) || activeBill;
+  const everything = useMemo(() => [...data.bills, ...data.sheets], [data.bills, data.sheets]);
+  const bill = everything.find((entry) => entry.id === pickedId) || activeBill;
+  /** A measurement sheet prints only its measurement sheet: it has no prices, so no bill, summary or item totals. */
+  const sheet = isSheet(bill);
   const { rates, printSettings } = data;
   const cloud = useCloud();
   const notify = useNotify();
@@ -49,10 +52,10 @@ export default function PrintPage({ focus = {} }) {
   const [layouts, setLayouts] = useState({});
 
   const exportErrors = useMemo(
-    () => getExportErrors({ bill, bills: data.bills, rates, firm }),
-    [bill, data.bills, rates, firm]
+    () => getExportErrors({ bill, bills: everything, rates, firm }),
+    [bill, everything, rates, firm]
   );
-  const selectedDocuments = getSelectedDocuments(printSettings);
+  const selectedDocuments = sheet ? ['measurement'] : getSelectedDocuments(printSettings);
   const previewDocument = selectedDocuments.includes(printSettings.previewDocument)
     ? printSettings.previewDocument
     : selectedDocuments[0] || 'bill';
@@ -77,7 +80,7 @@ export default function PrintPage({ focus = {} }) {
     <section className="print-page">
       <PrintPageStyle settings={printSettings} />
 
-      <div className="no-print"><BillPicker bills={data.bills} value={bill} onChange={setPickedId} /></div>
+      <div className="no-print"><BillPicker bills={everything} value={bill} onChange={setPickedId} /></div>
 
       <Paper variant="outlined" className="no-print" sx={{ mb: 2 }}>
         <Tabs value={tab} onChange={(_event, value) => setTab(value)} variant="fullWidth" aria-label={t('PDF and print')}>
@@ -86,7 +89,7 @@ export default function PrintPage({ focus = {} }) {
         </Tabs>
       </Paper>
 
-      {tab === TABS.preview && (
+      {tab === TABS.preview && !sheet && (
         <Stack className="no-print" direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1, mb: 1.5, alignItems: 'center' }} role="group" aria-label={t('Documents to print')}>
           {PRINT_DOCUMENTS.map(({ id, label }) => (
             <Chip

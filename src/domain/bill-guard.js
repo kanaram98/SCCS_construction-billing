@@ -105,6 +105,8 @@ export function readyBlockers(bill, quotation = null) {
   const blockers = [];
   const items = (bill.sections || []).reduce((count, section) => count + (section.areas || []).reduce((sum, area) => sum + (area.items || []).length, 0), 0);
   if (!items) blockers.push('empty');
+  // A measurement with no work item has no price, so it would be missing from the bill.
+  if ((bill.sections || []).some((section) => (section.areas || []).some((area) => (area.items || []).some((item) => item.measureOnly === true)))) blockers.push('unpriced');
   if (bill.quotationId && quotation && quotation.status !== 'final') blockers.push('quotation-draft');
   if (bill.kind === 'estimate' && !bill.quotationId) blockers.push('quotation-missing');
   return blockers;

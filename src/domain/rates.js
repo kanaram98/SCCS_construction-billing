@@ -33,7 +33,7 @@ export function missingCivilRates(rates) {
 export const MEASUREMENT_TYPES = Object.freeze([
   { id: 'area', label: 'Length × breadth' },
   { id: 'length', label: 'Length' },
-  { id: 'lenw', label: 'Length (width noted)' },
+  { id: 'lenw', label: 'Running feet (width noted)' },
   { id: 'volume', label: 'Length × breadth × height' },
   { id: 'count', label: 'Count (nos)' },
   { id: 'direct', label: 'Enter quantity' }
@@ -46,7 +46,7 @@ export const MEASUREMENT_TYPES = Object.freeze([
 const DIMENSION_FIELDS = Object.freeze({
   area: [{ key: 'length', label: 'Length', required: true }, { key: 'width', label: 'Width', required: true }],
   length: [{ key: 'length', label: 'Length', required: true }],
-  lenw: [{ key: 'length', label: 'Length', required: true }, { key: 'width', label: 'Width', required: false }],
+  lenw: [{ key: 'length', label: 'Length', required: true }, { key: 'width', label: 'Width (note only)', required: false }],
   volume: [
     { key: 'length', label: 'Length', required: true },
     { key: 'width', label: 'Width', required: true },
@@ -69,6 +69,7 @@ const DIMENSION_FIELDS = Object.freeze({
 export const ENTRY_FORMULAS = Object.freeze([
   { id: 'area', label: 'Length × breadth', formula: 'Length × Width × Nos', unit: 'sqft' },
   { id: 'length', label: 'Length', formula: 'Length × Nos', unit: 'rft' },
+  { id: 'lenw', label: 'Running feet (width noted)', formula: 'Length × Nos', unit: 'rft' },
   { id: 'perimeter', label: 'Room perimeter', formula: '2 × (Length + Width) × Nos', unit: 'rft' },
   { id: 'wall', label: 'Wall area (all four walls)', formula: '2 × (Length + Width) × Height × Nos', unit: 'sqft' },
   { id: 'volume', label: 'Length × breadth × height', formula: 'Length × Width × Height × Nos', unit: 'cft' },
@@ -155,6 +156,11 @@ export function measuredAs(base, calc, calcUnit) {
 export function describeMeasurement(item, rate) {
   if (rate.type === 'direct') return tr('Manual quantity');
   if (rate.type === 'count') return tr('Count');
+  if (rate.type === 'lenw') {
+    const length = formatDimension(item.length);
+    const width = formatDimension(item.width);
+    if (length) return width ? `${length} (${tr('width')} ${width})` : length;
+  }
   const dimensions = getDimensionFields(rate.type)
     .filter((field) => field.required || item[field.key])
     .map((field) => formatDimension(item[field.key]))

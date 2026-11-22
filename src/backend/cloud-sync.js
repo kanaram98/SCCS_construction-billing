@@ -24,7 +24,7 @@ const DATA_COLLECTIONS = Object.values(COLLECTIONS).filter((name) => name !== 'm
 function itemName(raw, collection, id) {
   const list = RECORD_PATHS[collection]?.reduce((value, key) => value?.[key], raw) || [];
   const item = list.find((entry) => entry.id === id);
-  if (collection === 'bills' && item) return `${item.kind === 'estimate' ? 'Estimate' : 'Bill'} ${item.number}${item.projectName ? ` · ${item.projectName}` : ''}`;
+  if (collection === 'bills' && item) return `${item.kind === 'estimate' ? 'Estimate' : item.kind === 'measurement' ? 'Measurement sheet' : 'Bill'} ${item.number}${item.projectName ? ` · ${item.projectName}` : ''}`;
   if (collection === 'labourPayments') return 'Labour payment';
   if (collection === 'advances') return item ? `Advance ₹${item.amount} · ${item.date}` : id;
   if (collection === 'quotations') return item ? `Quotation ${item.number}${item.rev > 1 ? ` v${item.rev}` : ''}` : id;

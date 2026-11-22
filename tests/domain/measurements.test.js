@@ -161,3 +161,10 @@ test('an entry can also change the unit of its quantity', async () => {
   assert.equal(formulaUnit('volume'), 'cft');
   assert.ok(UNIT_CHOICES.includes('sqm') && UNIT_CHOICES.includes('rft'));
 });
+
+test('conversions into feet and inches (cm, mm, inches); width is only noted in running feet', () => {
+  assert.equal(calculate('convert', 'cm-ft', '304.8', '').text, '10');
+  assert.equal(calculate('convert', 'mm-ft', '3048', '').text, '10');
+  assert.equal(calculate('convert', 'in-ft', '54', '').text, '4.6');
+  assert.equal(getItemQuantity({ count: '2', length: '9', width: '0.4.5' }, { type: 'lenw' }), 18);
+});

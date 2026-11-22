@@ -17,8 +17,13 @@ export function isEstimate(bill) {
   return bill.kind === 'estimate';
 }
 
+/** A measurement sheet: floors, rooms and measurements with no prices. A bill is made from it by assigning works. */
+export function isSheet(bill) {
+  return bill?.kind === 'measurement';
+}
+
 export function billKind(bill) {
-  return isEstimate(bill) ? 'estimate' : 'bill';
+  return isSheet(bill) ? 'measurement' : isEstimate(bill) ? 'estimate' : 'bill';
 }
 
 /** Bills of the same kind (numbering and duplicate checks are per kind). */
@@ -55,8 +60,8 @@ const padNumber = (number) => (/^\d+$/.test(String(number)) ? String(number).pad
 export function billLabel(bill, t) {
   const linked = Boolean(bill.projectId) && !bill.isSample;
   const base = linked
-    ? `${projectCode(bill.projectName)}/${isEstimate(bill) ? 'EST-' : ''}${padNumber(bill.number)}`
-    : (isEstimate(bill) ? t('Estimate {number}', { number: bill.number }) : t('Bill {number}', { number: bill.number }));
+    ? `${projectCode(bill.projectName)}/${isEstimate(bill) ? 'EST-' : isSheet(bill) ? 'MS-' : ''}${padNumber(bill.number)}`
+    : (isEstimate(bill) ? t('Estimate {number}', { number: bill.number }) : isSheet(bill) ? t('Measurement sheet {number}', { number: bill.number }) : t('Bill {number}', { number: bill.number }));
   return bill.raNumber ? `${base} R${bill.raNumber}` : base;
 }
 
@@ -97,7 +102,7 @@ export function getSeries(bills, bill) {
  * given to the client (ready, or already submitted), so a draft never spawns more drafts and the series never forks.
  */
 export function nextRunningBlocker(bills, bill) {
-  if (bill.kind === 'estimate') return 'estimate';
+  if (bill.kind === 'estimate' || isSheet(bill)) return 'estimate';
   if (bill.cancelled) return 'cancelled';
   if (billStatus(bill) === 'draft') return 'not-ready'; // ready (with the client) or submitted (closed) can be followed
   if (bill.raSeriesId) {
@@ -178,4 +183,18 @@ export function documentTitle(documentType, bill, { pdf = false } = {}) {
   if (isEstimate(bill) && documentType === 'summary') return 'Estimate summary';
   const document = getPrintDocument(documentType);
   return pdf ? document?.pdfTitle : document?.label;
+}
+
+/** The untouched bill a new install starts with: nothing in it, no project, not a sample. */
+export function isBlankStarter(bill) {
+  return !bill.projectId && !bill.projectName && !bill.client && !bill.isSample && !(bill.sections || []).length && !(bill.payments || []).length && !bill.kind;
+}
+
+/**
+ * The bills to show people. The app keeps one blank starter bill when there is nothing else (it needs an open bill), but
+ * that is not a bill to show: with only the starter there are no bills, and the screens show their empty page instead.
+ */
+export function visibleBills(bills) {
+  const real = bills.filter((bill) => !isSheet(bill));
+  return real.length === 1 && isBlankStarter(real[0]) ? [] : real;
 }

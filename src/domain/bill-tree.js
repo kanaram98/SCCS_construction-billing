@@ -6,7 +6,7 @@
  * `{ apply(bill), result }`: ids are generated once up front, so `apply` can be
  * run against the latest state while `result` tells the UI what was created.
  */
-import { createArea, createSection, cloneItems } from './factories.js';
+import { createArea, createSection, createItem, cloneItems } from './factories.js';
 import { sameText } from './formatters.js';
 import { tr } from '../i18n/translate.js';
 
@@ -49,6 +49,30 @@ export function updateItem(bill, sectionId, areaId, itemId, patch) {
       })
     };
   });
+}
+
+/**
+ * Assigns works to a measurement. A measurement with no work yet becomes the first work (the description it had is kept
+ * as the entry's note); every further work is added after it as an entry sharing its numbers. For an entry that already
+ * has a work, every chosen work is added as one more entry on the same numbers.
+ * `works` are the priced work items (rates) to assign.
+ */
+export function assignWorks(bill, sectionId, areaId, itemId, works) {
+  if (!works.length) return bill;
+  return updateArea(bill, sectionId, areaId, (area) => ({
+    ...area,
+    items: area.items.flatMap((item) => {
+      if (item.id !== itemId) return [item];
+      const unpriced = item.measureOnly === true;
+      const [first, ...rest] = unpriced ? works : [null, ...works];
+      const numbers = Object.fromEntries(MEASUREMENT_KEYS.map((key) => [key, item[key]]));
+      const note = unpriced ? item.name : '';
+      const head = unpriced
+        ? (() => { const { measureOnly: _measureOnly, ...own } = item; return { ...own, rateId: first.id, name: first.name, unit: first.unit, type: first.type, rate: first.rate, calc: '', calcUnit: '', note: item.note || note }; })()
+        : item;
+      return [head, ...rest.map((work) => createItem(work, { ...numbers, linkedTo: item.id, note }))];
+    })
+  }));
 }
 
 export function appendSection(bill, section) {

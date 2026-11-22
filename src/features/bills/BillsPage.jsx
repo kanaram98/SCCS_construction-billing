@@ -30,7 +30,7 @@ export default function BillsPage({ onNavigate, focus = {} }) {
   const ops = useBillOperations({ onNavigate });
   const { rates } = data;
   /** 'bill' (draft and ready), 'submitted' (closed or cancelled) or 'estimate': which list is shown. */
-  const [kind, setKind] = useState(() => focus.newBill || billKind(activeBill));
+  const [kind, setKind] = useState(() => focus.newBill || (billKind(activeBill) === 'measurement' ? 'bill' : billKind(activeBill)));
   const isEstimates = kind === 'estimate';
   /** What "New" creates: an estimate on the Estimates tab, otherwise a bill. */
   const createKind = isEstimates ? 'estimate' : 'bill';

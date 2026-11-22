@@ -13,15 +13,15 @@ const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').
  * (`linking`: a project is required, and the bill's own project and client names are suggested).
  */
 export default function NewBillDialog({ open, kind, projects, defaultProjectId = '', linking = null, onCreate, onClose }) {
-  const title = linking ? t('Link to a project') : kind === 'estimate' ? t('New estimate') : t('New bill');
+  const title = linking ? t('Link to a project') : kind === 'estimate' ? t('New estimate') : kind === 'measurement' ? t('New measurement sheet') : t('New bill');
   return (
     <ResponsiveDialog open={open} title={title} onClose={onClose} maxWidth="xs">
-      {open && <NewBillForm key={linking?.id || 'new'} projects={projects} defaultProjectId={defaultProjectId} linking={linking} onCreate={onCreate} onClose={onClose} />}
+      {open && <NewBillForm key={linking?.id || 'new'} kind={kind} projects={projects} defaultProjectId={defaultProjectId} linking={linking} onCreate={onCreate} onClose={onClose} />}
     </ResponsiveDialog>
   );
 }
 
-function NewBillForm({ projects, defaultProjectId, linking, onCreate, onClose }) {
+function NewBillForm({ kind, projects, defaultProjectId, linking, onCreate, onClose }) {
   const sameName = linking ? projects.find((project) => same(project.name, linking.projectName) && (!linking.client || same(project.client, linking.client))) : null;
   const known = projects.some((project) => project.id === defaultProjectId);
   const start = linking
@@ -51,7 +51,7 @@ function NewBillForm({ projects, defaultProjectId, linking, onCreate, onClose })
           label={t('Project')}
           value={choice}
           options={[...projects.map((project) => ({ value: project.id, label: project.name })), { value: NEW, label: t('Add a new project…') }]}
-          helperText={t('Every bill belongs to a project. Its client details are copied in and cannot be changed on the bill.')}
+          helperText={kind === 'measurement' ? t('Every measurement sheet belongs to a project. Bills of that project are made from it.') : t('Every bill belongs to a project. Its client details are copied in and cannot be changed on the bill.')}
           onChange={setChoice}
         />
       </Grid>

@@ -122,7 +122,7 @@ export function getBillValidation(bill, rates) {
 
 /** Bills and estimates are numbered separately, so only the same kind can clash. */
 export function isBillNumberTaken(bills, bill) {
-  const kind = (entry) => (entry.kind === 'estimate' ? 'estimate' : 'bill');
+  const kind = (entry) => (entry.kind === 'estimate' ? 'estimate' : entry.kind === 'measurement' ? 'measurement' : 'bill');
   // The bills of one running series share their number (ONE/001 R1, ONE/001 R2); numbers count within a project.
   const sameSeries = (entry) => Boolean(bill.raSeriesId) && entry.raSeriesId === bill.raSeriesId;
   return bills.some((entry) => entry.id !== bill.id && kind(entry) === kind(bill) && (entry.projectId || '') === (bill.projectId || '') && !sameSeries(entry) && text(entry.number) === text(bill.number));

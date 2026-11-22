@@ -10,6 +10,8 @@ import {
   createArea,
   createBill,
   createItem,
+  createMeasurement,
+  createSheet,
   createSection,
   duplicateBill,
   nextLevelName
@@ -27,7 +29,8 @@ import * as history from '../domain/history.js';
 import { backToDraft, markReady } from '../domain/bill-final.js';
 import { isSubmitted, laterBillOf, attachToSeries, canTakePayment, cancelBill, deleteBlocker, isDraft, isEntryLocked, isFrozen, isReady, lockedFields, reopenSubmitted, restoreCancelled, submitBill } from '../domain/bill-guard.js';
 import { addLine, createQuotation, finalizeQuotation, isQuotationFinal, itemIds, newQuotationVersion, quotationLabel, quotedRates, removeLine, repriceBill, repriceDrafts, setLinePrice } from '../domain/quotations.js';
-import { convertEstimateToBill, createNextRunningBill, nextNumberFor, nextRunningBlocker } from '../domain/bill-kinds.js';
+import { convertEstimateToBill, createNextRunningBill, isBlankStarter, isSheet, nextNumberFor, nextRunningBlocker } from '../domain/bill-kinds.js';
+import { MAX_DRAFTS_PER_SHEET, addFromSheet, draftBillsFromSheet, inUseBills, measurementIdsIn, sheetMeasurements } from '../domain/sheet-billing.js';
 import { DEFAULT_SIGNATURE_LAYOUT, normalizeSignatureLayout } from '../domain/signature-layout.js';
 import { moveDocument, normalizePrintSettings, toggleDocument } from '../domain/print-settings.js';
 import { tr } from '../i18n/translate.js';
@@ -41,11 +44,6 @@ function lockBillIdentity(updater, bill) {
   if (typeof updater !== 'object' || updater === null) return updater;
   const locked = lockedFields(bill);
   return Object.fromEntries(Object.entries(updater).filter(([key]) => !locked.includes(key)));
-}
-
-/** The untouched bill a new install starts with: nothing in it, no project, not a sample. */
-function isBlankStarter(bill) {
-  return !bill.projectId && !bill.projectName && !bill.client && !bill.isSample && !(bill.sections || []).length && !(bill.payments || []).length && !bill.kind;
 }
 
 /** Applies `updater` to the bill with this id. */
@@ -74,12 +72,42 @@ function createBillActions({ data, setData }) {
      */
     create(kind = 'bill', { project } = {}) {
       // The empty bill every new install starts with is replaced, not kept beside the first real bill.
-      const starter = kind === 'bill' && data.bills.length === 1 && isBlankStarter(data.bills[0]);
+      const realBills = data.bills.filter((entry) => !isSheet(entry));
+      const starter = kind === 'bill' && realBills.length === 1 && isBlankStarter(realBills[0]);
       const others = starter ? [] : data.bills;
       const bill = { ...createBill(nextNumberFor(others, kind, project?.id), { gstEnabled: Boolean(data.firm.gstRegistered) }), ...billFieldsFromProject(project) };
       const created = kind === 'estimate' ? { ...bill, kind } : bill;
-      if (starter) setData((current) => ({ ...current, bills: [created], activeBillId: created.id }));
+      if (starter) setData((current) => ({ ...current, bills: [created, ...current.bills.filter((entry) => isSheet(entry))], activeBillId: created.id }));
       else insertAndOpen(created);
+    },
+    /**
+     * Makes a whole new bill from a measurement sheet in one go, when the contractor confirms it: the bill gets the
+     * quotation chosen, and one entry for every chosen work on every chosen measurement. Nothing exists before this call.
+     * @param {{ project?: object, sheetId: string, quotationId?: string, picks: { measurementId: string, rateIds: string[] }[] }} options
+     */
+    createFromSheet({ project, sheetId, quotationId, picks }) {
+      const sheet = data.bills.find((entry) => entry.id === sheetId);
+      if (!sheet || !picks.length) return null;
+      if (draftBillsFromSheet(data.bills, sheetId).length >= MAX_DRAFTS_PER_SHEET) return null; // finish or delete a draft first
+      const quotation = data.quotations.find((entry) => entry.id === quotationId) || null;
+      const priced = quotedRates(data.rates, quotation);
+      const realBills = data.bills.filter((entry) => !isSheet(entry));
+      const starter = realBills.length === 1 && isBlankStarter(realBills[0]);
+      const others = starter ? [] : data.bills;
+      let bill = {
+        ...createBill(nextNumberFor(others, 'bill', project?.id), { gstEnabled: Boolean(data.firm.gstRegistered) }),
+        ...billFieldsFromProject(project),
+        quotationId: quotation?.id,
+        quotationLabel: quotation ? quotationLabel(quotation) : undefined
+      };
+      const order = new Map(sheetMeasurements(sheet).map(({ item }, index) => [item.id, index]));
+      for (const pick of [...picks].sort((x, y) => (order.get(x.measurementId) ?? 0) - (order.get(y.measurementId) ?? 0))) {
+        const works = pick.rateIds.map((id) => priced.find((entry) => entry.id === id)).filter(Boolean);
+        if (works.length) bill = addFromSheet(bill, sheet, [pick.measurementId], works);
+      }
+      if (starter) setData((current) => ({ ...current, bills: [bill, ...current.bills.filter((entry) => isSheet(entry))], activeBillId: bill.id }));
+      else insertAndOpen(bill);
+      return bill;
     },
     /** Gives any bill a name of its own (empty removes it). */
     rename(billId, name) {
@@ -119,6 +147,26 @@ function createBillActions({ data, setData }) {
         activeBillId: bill.id
       }));
       return bill;
+    },
+    /** A new measurement sheet for a project, opened for entering measurements. */
+    createSheet({ project } = {}) {
+      const sheet = { ...createSheet(nextNumberFor(data.bills, 'measurement', project?.id)), ...billFieldsFromProject(project) };
+      insertAndOpen(sheet);
+      return sheet;
+    },
+    /** Deletes (to the recycle bin) a measurement sheet. Bills made from it keep their own copy of the measurements. */
+    removeSheet(sheetId) {
+      const target = data.bills.find((entry) => entry.id === sheetId);
+      if (target && inUseBills(data.bills, target, measurementIdsIn(target)).length) return false; // a bill still uses its measurements
+      setData((current) => {
+        const remaining = current.bills.filter((entry) => entry.id !== sheetId);
+        const open = remaining.find((entry) => entry.id === current.activeBillId) || remaining.find((entry) => !isSheet(entry)) || remaining[0];
+        if (!open) {
+          const fresh = createBill('1');
+          return { ...current, bills: [fresh], activeBillId: fresh.id };
+        }
+        return { ...current, bills: remaining, activeBillId: open.id };
+      });
     },
     /** Adds an example bill and opens it. */
     addSample() {
@@ -206,11 +254,14 @@ function createBillActions({ data, setData }) {
 
 function createEntryActions({ data, bill, setData }) {
   // A final, settled or cancelled bill's measurements are locked.
-  const updateBill = (updater) => setData((current) => {
-    if (isEntryLocked(current.bills.find((entry) => entry.id === current.activeBillId))) {
+  // `removing` (for deletions from a measurement sheet) names what is being removed; one a bill still uses stays.
+  const updateBill = (updater, removing) => setData((current) => {
+    const active = current.bills.find((entry) => entry.id === current.activeBillId);
+    if (isEntryLocked(active)) {
       if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('bill-locked'));
       return current;
     }
+    if (removing && isSheet(active) && inUseBills(current.bills, active, measurementIdsIn(active, removing)).length) return current;
     return updateActiveBill(current, updater);
   });
 
@@ -244,6 +295,30 @@ function createEntryActions({ data, bill, setData }) {
       updateBill((current) => tree.appendItems(current, sectionId, areaId, [item]));
       return item;
     },
+    /** Makes entries in the open bill from measurements of a sheet: one per measurement and work, on the sheet's numbers. */
+    addFromSheet(sheetId, measurementIds, rateIds) {
+      const sheet = data.bills.find((entry) => entry.id === sheetId);
+      if (!sheet || !measurementIds.length) return;
+      const quotation = data.quotations.find((entry) => entry.id === bill.quotationId);
+      const priced = quotedRates(data.rates, quotation);
+      const works = rateIds.map((id) => priced.find((entry) => entry.id === id)).filter(Boolean);
+      if (!works.length) return;
+      updateBill((current) => addFromSheet(current, sheet, measurementIds, works));
+    },
+    /** A measurement with no work yet (price it later). */
+    addMeasurement(sectionId, areaId, spec, values) {
+      const item = createMeasurement(spec, values);
+      updateBill((current) => tree.appendItems(current, sectionId, areaId, [item]));
+      return item;
+    },
+    /** Assigns the chosen works to each of the entries (measurements waiting for a work, or entries to add works on). */
+    assignWorks(sectionId, areaId, itemIds, rateIds) {
+      const quotation = data.quotations.find((entry) => entry.id === bill.quotationId);
+      const priced = quotedRates(data.rates, quotation);
+      const works = rateIds.map((id) => priced.find((entry) => entry.id === id)).filter(Boolean);
+      if (!works.length) return;
+      updateBill((current) => itemIds.reduce((result, itemId) => tree.assignWorks(result, sectionId, areaId, itemId, works), current));
+    },
     updateSection(sectionId, patch) {
       updateBill((current) => tree.updateSection(current, sectionId, patch));
     },
@@ -264,13 +339,13 @@ function createEntryActions({ data, bill, setData }) {
       updateBill((current) => tree.moveItem(current, sectionId, areaId, itemId, direction));
     },
     removeSection(sectionId) {
-      updateBill((current) => tree.removeSection(current, sectionId));
+      updateBill((current) => tree.removeSection(current, sectionId), { sectionId });
     },
     removeArea(sectionId, areaId) {
-      updateBill((current) => tree.removeArea(current, sectionId, areaId));
+      updateBill((current) => tree.removeArea(current, sectionId, areaId), { sectionId, areaId });
     },
     removeItem(sectionId, areaId, itemId) {
-      updateBill((current) => tree.removeItem(current, sectionId, areaId, itemId));
+      updateBill((current) => tree.removeItem(current, sectionId, areaId, itemId), { sectionId, areaId, itemId });
     },
     /** A copy of the room right after it in the same floor. */
     duplicateArea(sectionId, areaId) {

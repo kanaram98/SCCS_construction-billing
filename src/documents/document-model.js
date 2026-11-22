@@ -12,6 +12,7 @@ import {
   billStyleOf,
   getAreaTotal,
   groupItemLines,
+  isUnpriced,
   getBillTotals,
   getItemQuantity,
   getLineAmount,
@@ -109,6 +110,7 @@ function areaRows(documentType, area, context) {
         nameOf: (item) => `${item.name || context.t('Work item')}${item.note ? `\n${item.note}` : ''}`
       }));
     });
+    (area.items || []).filter(isUnpriced).forEach((item, index) => rows.push(itemRow('measurement', item, resolveRate(item, context.rates), index, context)));
     return rows;
   }
   if (documentType === 'bill' && layout === 'room') {
@@ -117,7 +119,8 @@ function areaRows(documentType, area, context) {
     rows.push(amountRow('total', context.t('{name} total', { name: area.name }), context.money(sumLines(lines))));
     return rows;
   }
-  (area.items || []).forEach((item, index) => {
+  // A measurement still waiting for its work is on the measurement sheet, not on the bill.
+  (area.items || []).filter((item) => documentType !== 'bill' || !isUnpriced(item)).forEach((item, index) => {
     rows.push(itemRow(documentType, item, resolveRate(item, context.rates), index, context));
   });
   if (documentType === 'bill') {
@@ -150,7 +153,17 @@ function floorRows(documentType, section, context) {
       always: true,
       nameOf: (item) => `${roomOf.get(item) || ''}${item.note ? ` · ${item.note}` : ''}`
     })
-  ]);
+  ]).concat(waitingRows(section, context, roomOf));
+}
+
+/** Measurements with no work yet, listed at the end of a floor on the measurement sheet. */
+function waitingRows(section, context, roomOf) {
+  const waiting = sectionItems(section).filter(isUnpriced);
+  if (!waiting.length) return [];
+  return [
+    row('area', [context.t('Not priced yet')]),
+    ...waiting.map((item, index) => itemRow('measurement', item, resolveRate(item, context.rates), index, context, { name: `${roomOf.get(item) || ''} · ${item.name}` }))
+  ];
 }
 
 function sectionRows(documentType, section, context) {

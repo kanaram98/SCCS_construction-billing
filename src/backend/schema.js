@@ -138,7 +138,7 @@ export const billSchema = z.strictObject({
   number: z.string().max(30),
   name: short.optional(),
   date: z.string().max(10),
-  kind: z.enum(['bill', 'estimate']).optional(),
+  kind: z.enum(['bill', 'estimate', 'measurement']).optional(),
   isSample: z.boolean().optional(),
   projectName: short,
   clientId: z.string().max(LIMITS.id),

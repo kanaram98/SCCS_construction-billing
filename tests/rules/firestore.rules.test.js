@@ -90,6 +90,18 @@ describe('setting up the workspace and inviting your father', () => {
     await assertFails(getDocs(collection(as(FATHER), `workspaces/${WS}/bills`))); // removed: no access any more
   });
 
+  it('lets the admin give and take away admin in one step, but never touches the owner', async () => {
+    await seedWorkspace();
+    const father = memberDoc(FATHER, 'contractor');
+    await assertSucceeds(setDoc(doc(as(ADMIN), docPath(WS, 'members', FATHER.uid)), { ...father, role: 'admin' })); // give admin
+    await assertSucceeds(getDocs(collection(as(FATHER), `workspaces/${WS}/members`)));
+    // as an admin the father still cannot demote or remove the owner
+    await assertFails(setDoc(doc(as(FATHER), docPath(WS, 'members', ADMIN.uid)), memberDoc(ADMIN, 'contractor')));
+    await assertFails(deleteDoc(doc(as(FATHER), docPath(WS, 'members', ADMIN.uid))));
+    await assertSucceeds(setDoc(doc(as(ADMIN), docPath(WS, 'members', FATHER.uid)), { ...father, role: 'contractor' })); // take it away
+    await assertFails(setDoc(doc(as(FATHER), docPath(WS, 'members', FATHER.uid)), memberDoc(FATHER, 'admin'))); // not by himself
+  });
+
   it('never lets the app write the owners list, and keeps out non-members', async () => {
     await seedWorkspace();
     await assertFails(setDoc(doc(as(ADMIN), `owners/${FATHER.email}`), {}));
@@ -215,6 +227,9 @@ describe('what the contractor (your father) can and cannot do', () => {
     await assertSucceeds(put(as(ADMIN), bill, { ...bill.data, version: bill.data.version + 3, updatedBy: ADMIN.uid, billStyle: 'room' }));
     await assertSucceeds(put(as(ADMIN), bill, { ...bill.data, version: bill.data.version + 4, updatedBy: ADMIN.uid, billStyle: 'entry' }));
     await assertFails(put(as(ADMIN), bill, { ...bill.data, version: bill.data.version + 5, updatedBy: ADMIN.uid, billStyle: 'floor' }));
+    // the kind of record: a bill, an estimate or a measurement sheet
+    await assertSucceeds(put(as(ADMIN), bill, { ...bill.data, version: bill.data.version + 6, updatedBy: ADMIN.uid, kind: 'measurement' }));
+    await assertFails(put(as(ADMIN), bill, { ...bill.data, version: bill.data.version + 7, updatedBy: ADMIN.uid, kind: 'invoice' }));
     const rate = find(docs, 'rates');
     await assertSucceeds(put(as(ADMIN), rate, { ...rate.data, version: rate.data.version + 1, updatedBy: ADMIN.uid, archived: true }));
     await assertFails(put(as(ADMIN), rate, { ...rate.data, version: rate.data.version + 2, updatedBy: ADMIN.uid, archived: 'yes' }));

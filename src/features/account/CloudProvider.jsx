@@ -118,7 +118,8 @@ function ConnectedCloud({ children }) {
   const [status, setStatus] = useState(() => (storage.get(SIGNED_IN_FLAG) ? 'connecting' : 'signed-out'));
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
 
-  const stopEngine = () => { engineRef.current?.stop(); engineRef.current = null; };
+  const roleWatchRef = useRef(null);
+  const stopEngine = () => { engineRef.current?.stop(); engineRef.current = null; roleWatchRef.current?.(); roleWatchRef.current = null; };
 
   const refreshMembers = useCallback(async () => {
     const firebase = firebaseRef.current;
@@ -142,6 +143,20 @@ function ConnectedCloud({ children }) {
     if (access.created) notifyRef.current(t('Workspace created. You are the admin.'), 'success');
     if (access.joined) notifyRef.current(t('You joined the workspace.'), 'success');
     refreshMembers();
+    // An admin giving or taking away admin shows here at once, without signing in again.
+    roleWatchRef.current?.();
+    let known = access.role;
+    import('../../backend/session.js').then(({ watchMemberRole }) => {
+      if (!isCurrent()) return;
+      roleWatchRef.current = watchMemberRole({ db: firebase.db, fs: firebase.fs }, cloudConfig.workspaceId, nextUser.uid, (next) => {
+        if (next === known) return;
+        known = next;
+        notifyRef.current(next === 'admin' ? t('You are now an admin.') : t('You are no longer an admin.'), 'info');
+        setRole(next);
+        storage.set(LAST_USER_KEY, JSON.stringify({ ...remembered, role: next }));
+        refreshMembers();
+      });
+    });
 
     const key = syncStateKey(nextUser.uid);
     const engine = createSyncEngine({

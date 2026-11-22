@@ -11,12 +11,14 @@ import LibraryAddIcon from '@mui/icons-material/LibraryAddOutlined';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import DeleteIcon from '@mui/icons-material/DeleteOutlined';
+import { useMeasurementGuard } from '../measurements/useMeasurementGuard.js';
 import { useBilling } from '../../state/BillingContext.jsx';
 import Box from '@mui/material/Box';
 import EditIcon from '@mui/icons-material/EditOutlined';
 import { ActionMenu, useConfirm } from '../../components/ui';
 import RenameDialog from '../../components/ui/RenameDialog.jsx';
 import { billStyleOf, getAreaTotal } from '../../domain/calculations.js';
+import { isSheet } from '../../domain/bill-kinds.js';
 import { isEntryLocked, lockState } from '../../domain/bill-guard.js';
 import { useUndoable } from '../../hooks/useUndoable.js';
 import GroupSummary from './GroupSummary.jsx';
@@ -35,6 +37,7 @@ export default function AreaPanel({ section, area, index, sections, open, visibl
   const readOnly = isEntryLocked(bill); // ready, submitted or cancelled: nothing to add or change here
   const confirm = useConfirm();
   const undoable = useUndoable();
+  const guard = useMeasurementGuard();
   const [editorOpen, setEditorOpen] = useState(false);
   const [renaming, setRenaming] = useState(autoRename); // a fresh copy opens its rename box at once
   useEffect(() => { if (autoRename) onRenameShown?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -54,10 +57,12 @@ export default function AreaPanel({ section, area, index, sections, open, visibl
   }
 
   function deleteEntry(item) {
+    if (guard([item.id])) return;
     undoable(t('{name} deleted.', { name: item.name || t('Entry') }), () => entry.removeItem(section.id, area.id, item.id));
   }
 
   async function deleteArea() {
+    if (guard(area.items.map((entry) => entry.id))) return;
     if (area.items.length) {
       const confirmed = await confirm({
         title: t('Delete {name}?', { name: area.name }),
@@ -96,7 +101,7 @@ export default function AreaPanel({ section, area, index, sections, open, visibl
           variant="area"
           name={area.name}
           meta={trn(area.items.length, '{count} entry', '{count} entries')}
-          total={getAreaTotal(area, data.rates, billStyleOf(bill))}
+          total={isSheet(bill) ? null : getAreaTotal(area, data.rates, billStyleOf(bill))}
         />
         {!readOnly && <Box onClick={(event) => event.stopPropagation()} onFocus={(event) => event.stopPropagation()} sx={{ display: 'flex', alignItems: 'center' }}>
           <ActionMenu

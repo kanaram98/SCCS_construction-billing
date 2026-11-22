@@ -12,7 +12,7 @@ export const BILL_LAYOUTS = Object.freeze({ entry: 'Every entry', room: 'By room
 export const defaultLayout = (bill) => (bill?.billStyle === 'room' ? 'room' : 'entry');
 
 /** The layouts offered for a bill. */
-export const layoutOptions = (bill) => (bill?.billStyle === 'room' ? ['room', 'floor'] : ['entry', 'room', 'floor']);
+export const layoutOptions = (bill) => (bill?.kind === 'measurement' ? [] : bill?.billStyle === 'room' ? ['room', 'floor'] : ['entry', 'room', 'floor']);
 
 /** The layout to use for one document: the chosen one when the bill offers it, else the default. */
 export function resolveLayout(bill, layouts, documentType) {

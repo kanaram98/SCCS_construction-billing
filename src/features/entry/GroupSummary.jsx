@@ -12,7 +12,7 @@ export default function GroupSummary({ name, meta, total, variant = 'section' })
         <Typography variant={variant === 'section' ? 'subtitle1' : 'subtitle2'} noWrap>{name || t('Untitled')}</Typography>
         <Typography variant="caption" color="text.secondary">{meta}</Typography>
       </Box>
-      <Typography variant="subtitle2" color="primary" sx={{ whiteSpace: 'nowrap' }}>{formatCurrency(total)}</Typography>
+      {total !== null && total !== undefined && <Typography variant="subtitle2" color="primary" sx={{ whiteSpace: 'nowrap' }}>{formatCurrency(total)}</Typography>}
     </Stack>
   );
 }

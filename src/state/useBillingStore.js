@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { repository } from '../services/repository.js';
 import { selectActiveBill } from '../domain/app-state.js';
+import { isSheet, visibleBills } from '../domain/bill-kinds.js';
 import { liveState, recordChanges } from '../domain/history.js';
 import { createActions } from './actions.js';
 
@@ -24,7 +25,10 @@ export function useBillingStore() {
   const [raw, setRaw] = useState(initial.state);
   const [storageError, setStorageError] = useState(initial.warning);
   const [saveStatus, setSaveStatus] = useState(SAVE_STATUS.saving);
-  const data = useMemo(() => liveState(raw), [raw]);
+  const live = useMemo(() => liveState(raw), [raw]);
+  // Measurement sheets are kept with the bills but screens see them apart: `data.bills` holds bills and estimates only,
+  // `data.sheets` the sheets. Actions work on the whole (`live`).
+  const data = useMemo(() => ({ ...live, bills: visibleBills(live.bills), sheets: live.bills.filter(isSheet) }), [live]);
 
   useEffect(() => {
     try {
@@ -45,8 +49,8 @@ export function useBillingStore() {
     return next === live ? current : recordChanges(current, next, new Date());
   }), []);
 
-  const bill = selectActiveBill(data);
-  const actions = createActions({ data, bill, setData, setRaw });
+  const bill = selectActiveBill(live);
+  const actions = createActions({ data: live, bill, setData, setRaw });
 
   return { data, raw, bill, actions, saveStatus, storageError };
 }

@@ -2,10 +2,13 @@ import { useEffect, useState } from 'react';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import Grid from '@mui/material/Grid';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import IconButton from '@mui/material/IconButton';
 import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
 import ListItemText from '@mui/material/ListItemText';
+import Stack from '@mui/material/Stack';
+import Switch from '@mui/material/Switch';
 import Typography from '@mui/material/Typography';
 import PersonAddIcon from '@mui/icons-material/PersonAddAlt';
 import PersonRemoveIcon from '@mui/icons-material/PersonRemoveOutlined';
@@ -72,6 +75,19 @@ export default function MembersCard() {
     cloud.refreshMembers();
   }
 
+  /** One tap gives or takes away admin; the toast has Undo. The owner of the workspace cannot be changed. */
+  async function changeRole(member, next) {
+    const { setMemberRole } = await session();
+    try {
+      await setMemberRole(cloudArgs, cloudConfig.workspaceId, member, next);
+    } catch (error) {
+      notify(error?.code === 'permission-denied' ? t('{name} is the owner of this workspace; the role cannot be changed.', { name: member.name }) : t('Could not change the role: {reason}', { reason: error.code || error.message }), 'error');
+      return;
+    }
+    cloud.refreshMembers();
+    notify(next === 'admin' ? t('{name} is now an admin.', { name: member.name }) : t('{name} is a contractor again.', { name: member.name }), 'success', { label: t('Undo'), onClick: () => changeRole(member, member.role) });
+  }
+
   async function cancel(entry) {
     const { cancelInvite, listInvites } = await session();
     await cancelInvite(cloudArgs, cloudConfig.workspaceId, entry.email);
@@ -86,11 +102,18 @@ export default function MembersCard() {
             key={member.uid}
             disableGutters
             secondaryAction={member.uid !== cloud.user.uid && (
-              <IconButton aria-label={t('Remove {name}', { name: member.name })} onClick={() => remove(member)}><PersonRemoveIcon /></IconButton>
+              <Stack direction="row" sx={{ alignItems: 'center' }}>
+                <FormControlLabel
+                  sx={{ mr: 0.5 }}
+                  control={<Switch size="small" checked={member.role === 'admin'} onChange={(event) => changeRole(member, event.target.checked ? 'admin' : 'contractor')} slotProps={{ input: { 'aria-label': t('Admin access for {name}', { name: member.name }) } }} />}
+                  label={<Typography variant="caption">{t('Admin')}</Typography>}
+                />
+                <IconButton aria-label={t('Remove {name}', { name: member.name })} onClick={() => remove(member)}><PersonRemoveIcon /></IconButton>
+              </Stack>
             )}
           >
             <ListItemText primary={member.name} secondary={member.email} />
-            <Chip size="small" label={t(ROLES[member.role] || member.role)} sx={{ mr: member.uid !== cloud.user.uid ? 5 : 0 }} />
+            {member.uid === cloud.user.uid && <Chip size="small" label={t(ROLES[member.role] || member.role)} />}
           </ListItem>
         ))}
         {invites.map((entry) => (

@@ -43,6 +43,7 @@ export function getItemsTotal(items, rates) {
 export function groupItemLines(items, rates) {
   const groups = new Map();
   for (const item of items || []) {
+    if (isUnpriced(item)) continue; // a measurement with no work yet is not on the bill
     const rate = resolveRate(item, rates);
     const key = `${item.rateId || item.name || ''}|${rate.unit || ''}|${nonNegativeNumber(rate.rate)}`;
     const group = groups.get(key) || { key, rateId: item.rateId, name: rate.name || item.name, unit: rate.unit || '', rate: nonNegativeNumber(rate.rate), type: rate.type, quantity: 0, items: [] };
@@ -55,6 +56,15 @@ export function groupItemLines(items, rates) {
     return { ...group, quantity, amount: Math.round(quantity * group.rate) };
   });
 }
+
+/**
+ * A measurement taken before its work is known ("measure first, price later"). It is listed on the measurement sheet
+ * but has no price, so it is on no bill line until a work item is assigned to it.
+ */
+export const isUnpriced = (item) => item?.measureOnly === true;
+
+/** How many measurements in the bill still wait for a work item. */
+export const countUnpriced = (bill) => (bill?.sections || []).reduce((count, section) => count + (section.areas || []).reduce((sum, area) => sum + (area.items || []).filter(isUnpriced).length, 0), 0);
 
 /** How a bill adds up: 'room' (new bills: one line per work item in each room) or 'entry' (older bills: every entry). */
 export const billStyleOf = (bill) => (bill?.billStyle === 'room' ? 'room' : 'entry');
@@ -155,7 +165,7 @@ export function aggregateItemTotals(bill, rates) {
       });
       return;
     }
-    (area.items || []).forEach((item) => {
+    (area.items || []).filter((item) => !isUnpriced(item)).forEach((item) => {
       const rate = resolveRate(item, rates);
       const key = item.rateId || item.name || `item-${grouped.size}`;
       const group = grouped.get(key) || {

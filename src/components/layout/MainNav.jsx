@@ -11,6 +11,7 @@ import ListItemText from '@mui/material/ListItemText';
 import Toolbar from '@mui/material/Toolbar';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import StraightenIcon from '@mui/icons-material/Straighten';
+import SquareFootIcon from '@mui/icons-material/SquareFootOutlined';
 import HomeIcon from '@mui/icons-material/HomeOutlined';
 import AssessmentIcon from '@mui/icons-material/AssessmentOutlined';
 import DescriptionIcon from '@mui/icons-material/DescriptionOutlined';
@@ -29,6 +30,7 @@ import { APP_MARK } from '../../config/brand.js';
 
 const ICONS = {
   [VIEWS.bills]: <ReceiptLongIcon />,
+  [VIEWS.measurements]: <SquareFootIcon />,
   [VIEWS.entry]: <StraightenIcon />,
   [VIEWS.home]: <HomeIcon />,
   [VIEWS.rates]: <SellIcon />,

@@ -155,7 +155,7 @@ service cloud.firestore {
           ['order', 'kind', 'isSample', 'projectId', 'raSeriesId', 'raNumber', 'convertedBillId', 'sourceEstimateId', 'advanceAdjustments', 'final', 'finalizedAt', 'name', 'firmSnapshot', 'status', 'readyAt', 'submittedAt', 'settledOn', 'settlement', 'quotationId', 'quotationLabel', 'billStyle', 'cancelled', 'cancelledAt', 'cancelReason', 'audit'])
         && validMeta(id)
         && str(d.number, 30) && str(d.date, 10)
-        && (!('kind' in d) || d.kind in ['bill', 'estimate'])
+        && (!('kind' in d) || d.kind in ['bill', 'estimate', 'measurement'])
         && (!('isSample' in d) || d.isSample is bool)
         && str(d.projectName, 200) && str(d.clientId, 100) && str(d.client, 200)
         && str(d.clientPhone, 30) && str(d.clientAddress, 5000) && str(d.clientGstin, 20)
@@ -341,9 +341,13 @@ service cloud.firestore {
               && exists(invitePath(request.auth.token.email))
               && get(invitePath(request.auth.token.email)).data.role == data().role)
         );
-        // Admins manage other people; nobody can change or remove their own membership (no lock-out).
-        allow update: if isAdmin(wid) && uid != request.auth.uid && validMember(uid);
-        allow delete: if isAdmin(wid) && uid != request.auth.uid;
+        // Admins manage other people; nobody can change or remove their own membership (no lock-out), and the
+        // workspace's owner (its creator) can never be demoted or removed, so giving someone admin is always safe to undo.
+        function isOwner() {
+          return get(/databases/$(database)/documents/workspaces/$(wid)).data.createdBy == uid;
+        }
+        allow update: if isAdmin(wid) && uid != request.auth.uid && !isOwner() && validMember(uid);
+        allow delete: if isAdmin(wid) && uid != request.auth.uid && !isOwner();
       }
 
       match /invites/{email} {
