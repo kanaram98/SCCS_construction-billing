@@ -116,7 +116,7 @@ export function removeMember({ db, fs }, wid, uid) {
   return fs.deleteDoc(fs.doc(db, docPath(wid, 'members', uid)));
 }
 
-/** Admin: make another member an admin, or a contractor again. The owner of the workspace cannot be changed (see firestore.rules). */
+/** Owner only: make another member an admin, or a contractor again (see firestore.rules). */
 export function setMemberRole({ db, fs }, wid, member, role) {
   return fs.setDoc(fs.doc(db, docPath(wid, 'members', member.uid)), {
     uid: member.uid, name: member.name, email: member.email, role, addedAt: member.addedAt, syncedAt: fs.serverTimestamp()
@@ -129,4 +129,10 @@ export function watchMemberRole({ db, fs }, wid, uid, onRole) {
     const role = snapshot.data()?.role;
     if (role) onRole(role);
   }, () => {});
+}
+
+/** True when this account created the workspace: the only account that manages people. */
+export async function isWorkspaceOwner({ db, fs }, wid, uid) {
+  const snapshot = await fs.getDoc(fs.doc(db, workspacePath(wid)));
+  return snapshot.exists() && snapshot.data().createdBy === uid;
 }

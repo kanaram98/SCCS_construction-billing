@@ -604,7 +604,7 @@ export default {
   'Not marked': 'हाज़िरी नहीं लगी',
   'All workers': 'सभी मज़दूर',
   'Mark today’s attendance': 'आज की हाज़िरी लगाएँ',
-  'Tap a day to choose A, ½P, 1P, 1½P or 2P.': 'A, ½P, 1P, 1½P या 2P चुनने के लिए दिन पर दबाएँ।',
+  'Tap a day to choose A, ½P, 1P, 1¼P, 1½P or 2P.': 'A, ½P, 1P, 1¼P, 1½P या 2P चुनने के लिए दिन पर दबाएँ।',
   'Report': 'रिपोर्ट',
   'Sheet / PDF': 'शीट / PDF',
   'Attendance count': 'हाज़िरी गिनती',

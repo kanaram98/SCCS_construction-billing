@@ -27,7 +27,7 @@ import { PAYMENT_MODES } from './payments.js';
 export const DEFAULT_LABOUR_PAYMENT_MODE = 'cash';
 
 /** Attendance choices shown as buttons. */
-export const ATTENDANCE_UNITS = Object.freeze([0, 0.5, 1, 1.5, 2]);
+export const ATTENDANCE_UNITS = Object.freeze([0, 0.5, 1, 1.25, 1.5, 2]);
 
 /** Deleted workers and payments can be restored for this many days. */
 export const RECYCLE_DAYS = 30;
@@ -141,12 +141,14 @@ export function formatUnits(units) {
   return value === 0 ? 'A' : `${roundTo2(value)}P`;
 }
 
-/** Short mark for screens: "A", "½P", "1P", "1½P", "2P". */
+/** Short mark for screens: "A", "½P", "1P", "1¼P", "1½P", "2P". */
 export function markLabel(units) {
   const value = Number(units) || 0;
   if (value === 0) return 'A';
   const whole = Math.floor(value);
-  return value - whole === 0.5 ? `${whole || ''}½P` : `${roundTo2(value)}P`;
+  if (value - whole === 0.5) return `${whole || ''}½P`;
+  if (value - whole === 0.25) return `${whole || ''}¼P`;
+  return `${roundTo2(value)}P`;
 }
 
 /** Register cell: "" (not marked), "A", "1", "1.5", "2". */

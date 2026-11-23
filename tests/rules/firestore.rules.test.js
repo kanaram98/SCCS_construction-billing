@@ -90,16 +90,24 @@ describe('setting up the workspace and inviting your father', () => {
     await assertFails(getDocs(collection(as(FATHER), `workspaces/${WS}/bills`))); // removed: no access any more
   });
 
-  it('lets the admin give and take away admin in one step, but never touches the owner', async () => {
+  it('lets only the owner give and take away admin, invite and remove people; an appointed admin cannot', async () => {
     await seedWorkspace();
+    const WORKER = { uid: 'worker-uid', email: 'worker@example.com' };
+    await env.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), docPath(WS, 'members', WORKER.uid)), { uid: WORKER.uid, name: 'Worker', email: WORKER.email, role: 'contractor', addedAt: NOW });
+    });
     const father = memberDoc(FATHER, 'contractor');
-    await assertSucceeds(setDoc(doc(as(ADMIN), docPath(WS, 'members', FATHER.uid)), { ...father, role: 'admin' })); // give admin
-    await assertSucceeds(getDocs(collection(as(FATHER), `workspaces/${WS}/members`)));
-    // as an admin the father still cannot demote or remove the owner
+    await assertSucceeds(setDoc(doc(as(ADMIN), docPath(WS, 'members', FATHER.uid)), { ...father, role: 'admin' })); // the owner gives admin
+    await assertSucceeds(getDocs(collection(as(FATHER), `workspaces/${WS}/members`))); // he can see people
+    // as an admin the father cannot change anyone's access, invite, or touch the owner
+    await assertFails(setDoc(doc(as(FATHER), docPath(WS, 'members', WORKER.uid)), memberDoc(WORKER, 'admin')));
+    await assertFails(deleteDoc(doc(as(FATHER), docPath(WS, 'members', WORKER.uid))));
     await assertFails(setDoc(doc(as(FATHER), docPath(WS, 'members', ADMIN.uid)), memberDoc(ADMIN, 'contractor')));
     await assertFails(deleteDoc(doc(as(FATHER), docPath(WS, 'members', ADMIN.uid))));
-    await assertSucceeds(setDoc(doc(as(ADMIN), docPath(WS, 'members', FATHER.uid)), { ...father, role: 'contractor' })); // take it away
-    await assertFails(setDoc(doc(as(FATHER), docPath(WS, 'members', FATHER.uid)), memberDoc(FATHER, 'admin'))); // not by himself
+    await assertFails(setDoc(doc(as(FATHER), docPath(WS, 'invites', STRANGER.email)), stamp({ email: STRANGER.email, role: 'admin', invitedAt: NOW, invitedBy: FATHER.uid })));
+    await assertFails(setDoc(doc(as(FATHER), docPath(WS, 'members', FATHER.uid)), memberDoc(FATHER, 'admin'))); // nor himself
+    await assertSucceeds(setDoc(doc(as(ADMIN), docPath(WS, 'members', FATHER.uid)), { ...father, role: 'contractor' })); // the owner takes it away
+    await assertFails(setDoc(doc(as(ADMIN), docPath(WS, 'members', ADMIN.uid)), memberDoc(ADMIN, 'contractor'))); // the owner cannot lock himself out
   });
 
   it('never lets the app write the owners list, and keeps out non-members', async () => {

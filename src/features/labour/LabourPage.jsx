@@ -15,7 +15,7 @@ import WorkersTab from './WorkersTab.jsx';
 import SheetTab from './SheetTab.jsx';
 import HistoryDialog from './HistoryDialog.jsx';
 
-/** Labour: daily attendance (A / 0.5P / 1P / 1.5P / 2P), workers and monthly wages. */
+/** Labour: daily attendance (A / 0.5P / 1P / 1.25P / 1.5P / 2P), workers and monthly wages. */
 export default function LabourPage({ focus = {} }) {
   const { data } = useBilling();
   const [tab, setTab] = useState(() => (focus.workerId || !data.labour.workers.length ? 'workers' : 'attendance'));

@@ -47,6 +47,11 @@ service cloud.firestore {
     function isAdmin(wid) {
       return roleIn(wid, ['admin']);
     }
+    // The workspace's owner is the account that created it. Only the owner manages people: invites, who is an admin,
+    // who is removed. An admin the owner appointed does daily work with full access but cannot hand out or take away access.
+    function isWorkspaceOwner(wid) {
+      return isMember(wid) && get(/databases/$(database)/documents/workspaces/$(wid)).data.createdBy == request.auth.uid;
+    }
     // A closed month is locked: no attendance or labour payments can be added or changed in it
     // (the admin unlocks it first by deleting its closedMonths document).
     function monthIsOpen(wid, month) {
@@ -341,23 +346,20 @@ service cloud.firestore {
               && exists(invitePath(request.auth.token.email))
               && get(invitePath(request.auth.token.email)).data.role == data().role)
         );
-        // Admins manage other people; nobody can change or remove their own membership (no lock-out), and the
-        // workspace's owner (its creator) can never be demoted or removed, so giving someone admin is always safe to undo.
-        function isOwner() {
-          return get(/databases/$(database)/documents/workspaces/$(wid)).data.createdBy == uid;
-        }
-        allow update: if isAdmin(wid) && uid != request.auth.uid && !isOwner() && validMember(uid);
-        allow delete: if isAdmin(wid) && uid != request.auth.uid && !isOwner();
+        // Only the owner manages other people (nobody changes or removes their own membership, so the owner cannot be
+        // locked out, and no admin can touch the owner or anyone else's access).
+        allow update: if isWorkspaceOwner(wid) && uid != request.auth.uid && validMember(uid);
+        allow delete: if isWorkspaceOwner(wid) && uid != request.auth.uid;
       }
 
       match /invites/{email} {
-        allow read: if isAdmin(wid) || (verifiedEmail() && request.auth.token.email == email);
-        allow create, update: if isAdmin(wid)
+        allow read: if isWorkspaceOwner(wid) || (verifiedEmail() && request.auth.token.email == email);
+        allow create, update: if isWorkspaceOwner(wid)
           && fields(['email', 'role', 'invitedAt', 'invitedBy', 'syncedAt'], [])
           && data().email == email && role(data().role) && str(data().invitedAt, 40)
           && byMe('invitedBy') && serverTime();
-        // Removed by an admin, or by the invited person once they have joined.
-        allow delete: if isAdmin(wid) || (verifiedEmail() && request.auth.token.email == email && isMember(wid));
+        // Removed by the owner, or by the invited person once they have joined.
+        allow delete: if isWorkspaceOwner(wid) || (verifiedEmail() && request.auth.token.email == email && isMember(wid));
       }
 
       match /bills/{id} {

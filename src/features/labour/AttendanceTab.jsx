@@ -35,7 +35,7 @@ import { useCloud } from '../account/CloudProvider.jsx';
 import { CONTRACTOR_TIMESHEET_DAYS } from '../../domain/permissions.js';
 import { Notice, useNotify } from '../../components/ui';
 
-const UNIT_LABELS = { 0: 'A', 0.5: '½P', 1: '1P', 1.5: '1½P', 2: '2P' };
+const UNIT_LABELS = { 0: 'A', 0.5: '½P', 1: '1P', 1.25: '1¼P', 1.5: '1½P', 2: '2P' };
 const unitLabel = (units) => UNIT_LABELS[units] ?? formatUnits(units);
 
 /** Workers to show on a day: everyone working, plus anyone who left but was marked that day. */
@@ -306,7 +306,7 @@ export default function AttendanceTab({ month, onMonthChange, onAddWorkers }) {
       )}
       <Typography variant="caption" color="text.secondary" component="p">
         {worker
-          ? t('Tap a day to choose A, ½P, 1P, 1½P or 2P.')
+          ? t('Tap a day to choose A, ½P, 1P, 1¼P, 1½P or 2P.')
           : t('Tap a day to fill attendance. Green = everyone marked, yellow = some marked, red = all absent.')}
       </Typography>
 

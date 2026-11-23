@@ -201,3 +201,17 @@ test('a project calendar counts only the workers on that project, even for older
   assert.equal(summary(site, '2026-10-30').marked, 1);
   assert.equal(summary(labourOfSite(labour, 'pc'), '2026-10-30').marked, 0); // a project nobody works on shows an empty calendar
 });
+
+test('a quarter more (1¼P = 1.25) is an attendance choice and is paid as 1.25 days', async () => {
+  const { ATTENDANCE_UNITS, markLabel } = await import('../../src/domain/labour.js');
+  assert.deepEqual([...ATTENDANCE_UNITS], [0, 0.5, 1, 1.25, 1.5, 2]);
+  assert.equal(markLabel(1.25), '1¼P');
+  assert.equal(markLabel(0.25), '¼P');
+  assert.equal(markLabel(1.5), '1½P');
+  assert.equal(formatUnits(1.25), '1.25P');
+  assert.equal(registerCell({ units: 1.25 }), '1.25');
+  const attendance = setMark({}, '2026-11-05', ramesh, 1.25);
+  const month = workerMonth({ workers: [ramesh], attendance, payments: [] }, 'w1', '2026-11');
+  assert.equal(month.units, 1.25);
+  assert.equal(month.earned, 750); // 600 × 1.25
+});

@@ -46,6 +46,7 @@ const LOCAL_ONLY = Object.freeze({
   user: null,
   lastUser: null,
   role: null,
+  isOwner: false,
   members: [],
   switchInfo: null,
   noAccessReason: '',
@@ -103,6 +104,7 @@ function ConnectedCloud({ children }) {
   const [user, setUser] = useState(null);
   const [lastUser, setLastUser] = useState(() => storage.getJson(LAST_USER_KEY));
   const [role, setRole] = useState(null);
+  const [isOwner, setIsOwner] = useState(false);
   const [members, setMembers] = useState([]);
   const [switchInfo, setSwitchInfo] = useState(null);
   const [noAccessReason, setNoAccessReason] = useState('');
@@ -142,6 +144,8 @@ function ConnectedCloud({ children }) {
     if (access.created) notifyRef.current(t('Workspace created. You are the admin.'), 'success');
     if (access.joined) notifyRef.current(t('You joined the workspace.'), 'success');
     refreshMembers();
+    import('../../backend/session.js').then(({ isWorkspaceOwner }) => isWorkspaceOwner({ db: firebase.db, fs: firebase.fs }, cloudConfig.workspaceId, nextUser.uid))
+      .then((owner) => { if (isCurrent()) setIsOwner(owner); }).catch(() => {});
     // An admin giving or taking away admin shows here at once, without signing in again.
     roleWatchRef.current?.();
     let known = access.role;
@@ -224,6 +228,7 @@ function ConnectedCloud({ children }) {
     stopEngine();
     setUser(nextUser);
     setRole(null);
+    setIsOwner(false);
     setSwitchInfo(null);
     if (!nextUser) {
       setStatus('signed-out');
@@ -415,6 +420,7 @@ function ConnectedCloud({ children }) {
     user,
     lastUser,
     role,
+    isOwner,
     members,
     switchInfo,
     noAccessReason,
@@ -437,7 +443,7 @@ function ConnectedCloud({ children }) {
     retry,
     refreshMembers,
     firebase: firebaseRef.current
-  }), [access, status, online, user, lastUser, role, effectiveRole, members, switchInfo, noAccessReason, unsent, inFlight, syncing, lastSynced, syncNow, problems, signIn, signInWithPassword, signOut, pendingChanges, continueSwitch, retry, refreshMembers]);
+  }), [access, status, online, user, lastUser, role, isOwner, effectiveRole, members, switchInfo, noAccessReason, unsent, inFlight, syncing, lastSynced, syncNow, problems, signIn, signInWithPassword, signOut, pendingChanges, continueSwitch, retry, refreshMembers]);
 
   return <CloudContext.Provider value={value}>{children}</CloudContext.Provider>;
 }

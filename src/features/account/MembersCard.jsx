@@ -29,7 +29,8 @@ export default function MembersCard() {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('contractor');
   const [submitted, setSubmitted] = useState(false);
-  const isAdmin = cloud.role === 'admin' && cloud.can('manageMembers');
+  // Only the owner (the account that created the workspace) manages people; an appointed admin does not see this.
+  const isAdmin = cloud.isOwner && cloud.role === 'admin';
   const firebase = cloud.firebase;
 
   useEffect(() => {
