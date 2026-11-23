@@ -60,11 +60,12 @@ if (!response.ok) {
 }
 
 // Remember the password (untracked file) and let the test admin create the test workspace.
-let next = env.replace(/^TEST_PASSWORD=.*\n?/m, '');
+let next = env.replace(/^(VITE_)?TEST_PASSWORD=.*\n?/gm, '');
 const owners = value('OWNER_EMAILS').split(',').map((item) => item.trim()).filter(Boolean);
 if (!owners.includes(ACCOUNTS[0].email)) owners.push(ACCOUNTS[0].email);
 next = next.replace(/^OWNER_EMAILS=.*$/m, `OWNER_EMAILS=${owners.join(',')}`);
-next = `${next.trimEnd()}\nTEST_PASSWORD=${password}\n`;
+// VITE_TEST_PASSWORD is what the test app's "Fill admin" buttons use, so it must always match.
+next = `${next.trimEnd()}\nTEST_PASSWORD=${password}\nVITE_TEST_PASSWORD=${password}\n`;
 fs.writeFileSync(ENV_FILE, next);
 
 console.log('\nTest accounts ready (same password for both, saved in .env.staging):');
