@@ -16,13 +16,6 @@ export function getDimensionIssue(value, required) {
   return null;
 }
 
-/** Short message shown beside a single dimension input. */
-export function describeDimensionIssue(issue) {
-  if (!issue) return null;
-  if (issue.kind === 'format') return issue.detail;
-  return issue.kind === 'required' ? tr('Required') : tr('Must be greater than zero');
-}
-
 /**
  * Structured problems with an item's rate and measurements. Shared by the
  * entry form and whole-bill validation, which word the messages differently.

@@ -10,6 +10,7 @@ import VisibilityIcon from '@mui/icons-material/VisibilityOutlined';
 import TuneIcon from '@mui/icons-material/Tune';
 import { useBilling } from '../../state/BillingContext.jsx';
 import { EmptyState } from '../../components/ui';
+import { VIEWS } from '../../config/app.js';
 import { getExportErrors } from '../../domain/validation.js';
 import { PRINT_DOCUMENTS, getSelectedDocuments, isSignatureVisible } from '../../domain/print-settings.js';
 import { usePdfExport } from './usePdfExport.js';
@@ -29,7 +30,7 @@ import { useCloud } from '../account/CloudProvider.jsx';
 const TABS = { preview: 'preview', settings: 'settings' };
 
 /** PDF / Print screen: a Preview tab (default) and a Settings tab. */
-export default function PrintPage({ focus = {} }) {
+export default function PrintPage({ focus = {}, onNavigate }) {
   const { data, bill: activeBill, actions } = useBilling();
   /** Any bill can be printed, not only the open one (older bills, a bill found from its ⋮ menu). */
   const [pickedId, setPickedId] = useState(focus.billId || '');
@@ -74,6 +75,17 @@ export default function PrintPage({ focus = {} }) {
   function printNow() {
     setPreviewingPrint(false);
     setTimeout(() => pdfExporter.print(), 300); // let the preview close so it is not in the way of the print
+  }
+
+  // Only the blank starter bill and no measurement sheet: nothing to print yet.
+  if (everything.length === 0) {
+    return (
+      <EmptyState
+        title={t('Nothing to print yet')}
+        description={t('Make a bill, or a measurement sheet, and it can be printed here.')}
+        action={<Button variant="contained" onClick={() => onNavigate(VIEWS.bills)}>{t('Go to Bills')}</Button>}
+      />
+    );
   }
 
   return (

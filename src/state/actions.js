@@ -33,9 +33,7 @@ import { convertEstimateToBill, createNextRunningBill, isBlankStarter, isSheet, 
 import { MAX_DRAFTS_PER_SHEET, addFromSheet, draftBillsFromSheet, inUseBills, measurementIdsIn, sheetMeasurements } from '../domain/sheet-billing.js';
 import { DEFAULT_SIGNATURE_LAYOUT, normalizeSignatureLayout } from '../domain/signature-layout.js';
 import { moveDocument, normalizePrintSettings, toggleDocument } from '../domain/print-settings.js';
-import { tr } from '../i18n/translate.js';
 
-/** Applies `updater` to the active bill within the full state. */
 /**
  * Some fields never change after the fact: the date, the project and client once linked, and
  * (see bill-guard) prices, client, GST and the bill number once the bill is final, paid or locked.
@@ -62,6 +60,23 @@ function createBillActions({ data, setData }) {
   const insertAndOpen = (bill) =>
     setData((current) => ({ ...current, bills: [bill, ...current.bills], activeBillId: bill.id }));
 
+  /**
+   * The empty bill every new install starts with is replaced by the first real bill, not kept beside it.
+   * `starter` says so, and then the new bill's number starts from nothing.
+   */
+  const isStarterReplaced = (kind) => {
+    const real = data.bills.filter((entry) => !isSheet(entry));
+    return kind === 'bill' && real.length === 1 && isBlankStarter(real[0]);
+  };
+  const buildBill = (kind, project, starter) => ({
+    ...createBill(nextNumberFor(starter ? [] : data.bills, kind, project?.id), { gstEnabled: Boolean(data.firm.gstRegistered) }),
+    ...billFieldsFromProject(project)
+  });
+  const place = (bill, starter) => {
+    if (starter) setData((current) => ({ ...current, bills: [bill, ...current.bills.filter(isSheet)], activeBillId: bill.id }));
+    else insertAndOpen(bill);
+  };
+
   return {
     open(billId) {
       setData((current) => ({ ...current, activeBillId: billId }));
@@ -71,14 +86,9 @@ function createBillActions({ data, setData }) {
      * @param {{ project?: object }} options the project the bill belongs to (its name and client are copied in)
      */
     create(kind = 'bill', { project } = {}) {
-      // The empty bill every new install starts with is replaced, not kept beside the first real bill.
-      const realBills = data.bills.filter((entry) => !isSheet(entry));
-      const starter = kind === 'bill' && realBills.length === 1 && isBlankStarter(realBills[0]);
-      const others = starter ? [] : data.bills;
-      const bill = { ...createBill(nextNumberFor(others, kind, project?.id), { gstEnabled: Boolean(data.firm.gstRegistered) }), ...billFieldsFromProject(project) };
-      const created = kind === 'estimate' ? { ...bill, kind } : bill;
-      if (starter) setData((current) => ({ ...current, bills: [created, ...current.bills.filter((entry) => isSheet(entry))], activeBillId: created.id }));
-      else insertAndOpen(created);
+      const starter = isStarterReplaced(kind);
+      const bill = buildBill(kind, project, starter);
+      place(kind === 'estimate' ? { ...bill, kind } : bill, starter);
     },
     /**
      * Makes a whole new bill from a measurement sheet in one go, when the contractor confirms it: the bill gets the
@@ -91,22 +101,14 @@ function createBillActions({ data, setData }) {
       if (draftBillsFromSheet(data.bills, sheetId).length >= MAX_DRAFTS_PER_SHEET) return null; // finish or delete a draft first
       const quotation = data.quotations.find((entry) => entry.id === quotationId) || null;
       const priced = quotedRates(data.rates, quotation);
-      const realBills = data.bills.filter((entry) => !isSheet(entry));
-      const starter = realBills.length === 1 && isBlankStarter(realBills[0]);
-      const others = starter ? [] : data.bills;
-      let bill = {
-        ...createBill(nextNumberFor(others, 'bill', project?.id), { gstEnabled: Boolean(data.firm.gstRegistered) }),
-        ...billFieldsFromProject(project),
-        quotationId: quotation?.id,
-        quotationLabel: quotation ? quotationLabel(quotation) : undefined
-      };
+      const starter = isStarterReplaced('bill');
+      let bill = { ...buildBill('bill', project, starter), quotationId: quotation?.id, quotationLabel: quotation ? quotationLabel(quotation) : undefined };
       const order = new Map(sheetMeasurements(sheet).map(({ item }, index) => [item.id, index]));
       for (const pick of [...picks].sort((x, y) => (order.get(x.measurementId) ?? 0) - (order.get(y.measurementId) ?? 0))) {
         const works = pick.rateIds.map((id) => priced.find((entry) => entry.id === id)).filter(Boolean);
         if (works.length) bill = addFromSheet(bill, sheet, [pick.measurementId], works);
       }
-      if (starter) setData((current) => ({ ...current, bills: [bill, ...current.bills.filter((entry) => isSheet(entry))], activeBillId: bill.id }));
-      else insertAndOpen(bill);
+      place(bill, starter);
       return bill;
     },
     /** Gives any bill a name of its own (empty removes it). */

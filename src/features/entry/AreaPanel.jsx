@@ -19,7 +19,7 @@ import { ActionMenu, useConfirm } from '../../components/ui';
 import RenameDialog from '../../components/ui/RenameDialog.jsx';
 import { billStyleOf, getAreaTotal } from '../../domain/calculations.js';
 import { isSheet } from '../../domain/bill-kinds.js';
-import { isEntryLocked, lockState } from '../../domain/bill-guard.js';
+import { isEntryLocked } from '../../domain/bill-guard.js';
 import { useUndoable } from '../../hooks/useUndoable.js';
 import GroupSummary from './GroupSummary.jsx';
 import EntryList from './EntryList.jsx';

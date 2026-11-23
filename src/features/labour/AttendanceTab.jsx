@@ -17,7 +17,7 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import EngineeringIcon from '@mui/icons-material/EngineeringOutlined';
 import EventAvailableIcon from '@mui/icons-material/EventAvailableOutlined';
 import LockIcon from '@mui/icons-material/LockOutlined';
-import { EmptyState, ResponsiveDialog, SelectField } from '../../components/ui';
+import { EmptyState, ResponsiveDialog } from '../../components/ui';
 import { useBilling } from '../../state/BillingContext.jsx';
 import { useUndoable } from '../../hooks/useUndoable.js';
 import {

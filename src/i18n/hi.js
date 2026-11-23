@@ -1609,5 +1609,7 @@ export default {
   'No bill yet': 'अभी कोई बिल नहीं',
   'Create a bill from the Bills page, or measure the work first in Measurements and make a bill from it.': 'बिल पेज से बिल बनाएँ, या पहले नाप टैब में काम नापें और उससे बिल बनाएँ।',
   'Go to Bills': 'बिल पेज पर जाएँ',
-  'No final quotation for this project, so the standard rates are used.': 'इस प्रोजेक्ट का कोई फ़ाइनल कोटेशन नहीं है, इसलिए स्टैंडर्ड रेट इस्तेमाल होंगे।'
+  'No final quotation for this project, so the standard rates are used.': 'इस प्रोजेक्ट का कोई फ़ाइनल कोटेशन नहीं है, इसलिए स्टैंडर्ड रेट इस्तेमाल होंगे।',
+  'Nothing to print yet': 'अभी छापने के लिए कुछ नहीं है',
+  'Make a bill, or a measurement sheet, and it can be printed here.': 'बिल या नाप शीट बनाएँ, फिर उसे यहाँ से छाप सकते हैं।'
 };

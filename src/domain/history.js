@@ -189,9 +189,6 @@ export function purgeRecord(raw, entity, id, now = new Date()) {
     { entity, action: 'purge', refId: id, label: labelOf(entity, record) }, now);
 }
 
-/** What "Delete everything" clears. Rates, saved templates and the firm's details stay. */
-export const WIPE_COLLECTIONS = Object.freeze(['bills', 'quotations', 'projects', 'advances', 'expenses', 'clients']);
-
 /** The steps of "Delete everything", in order, so the screen can show progress. Workers are handled with the labour data. */
 export const WIPE_STEPS = Object.freeze([
   { id: 'estimates', label: 'Estimates', entity: 'bills', match: (record) => record.kind === 'estimate' },

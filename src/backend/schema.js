@@ -102,13 +102,6 @@ const meta = {
 
 // ── Workspace and people ──────────────────────────────────────────────
 
-export const workspaceSchema = z.strictObject({
-  name: short,
-  schemaVersion: z.int().min(1),
-  createdAt: isoTime,
-  createdBy: id
-});
-
 export const memberSchema = z.strictObject({ uid: id, name: short, email, role, addedAt: isoTime });
 
 export const inviteSchema = z.strictObject({ email, role, invitedAt: isoTime, invitedBy: id });

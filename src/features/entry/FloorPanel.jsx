@@ -20,7 +20,7 @@ import { billStyleOf, countSectionItems, getSectionTotal } from '../../domain/ca
 import { formatCurrency } from '../../domain/formatters.js';
 import { isSheet } from '../../domain/bill-kinds.js';
 import { tr as t, trn } from '../../i18n/translate.js';
-import { isEntryLocked, lockState } from '../../domain/bill-guard.js';
+import { isEntryLocked } from '../../domain/bill-guard.js';
 import AreaPanel from './AreaPanel.jsx';
 import CopyAreasDialog from './CopyAreasDialog.jsx';
 

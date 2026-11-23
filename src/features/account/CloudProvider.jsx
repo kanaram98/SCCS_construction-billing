@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useBilling } from '../../state/BillingContext.jsx';
 import { useNotify } from '../../components/ui';
-import { formatLogTime } from '../../domain/labour-log.js';
 import { cloudConfig, isCloudConfigured } from '../../backend/config.js';
 import { can as roleCan, canEditAttendanceDate, canRestore, canUndo } from '../../domain/permissions.js';
 import { tr as t, trn } from '../../i18n/translate.js';

@@ -433,9 +433,6 @@ export function labourCostOfProject(labour, projectId) {
   return roundTo2(cost);
 }
 
-/** Wages for everyone marked on one day, across all projects. */
-export const labourCostOfDay = (labour, date) => daySummary(labour || { attendance: {} }, date).cost;
-
 /** The project a worker is already marked at on `date`, when it is not `siteId` ('' when free to mark). */
 export function markedElsewhere(labour, date, workerId, siteId) {
   const mark = labour.attendance?.[date]?.[workerId];
