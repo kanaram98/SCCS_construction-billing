@@ -126,7 +126,7 @@ function DaySheet({ date, month, siteId, onDateChange, onClose }) {
             {unmarked.length > 0 && (
               <>
                 <Typography variant="caption" color="text.secondary" sx={{ alignSelf: 'center' }}>{summary.marked > 0 ? t('Fill the rest:') : t('Fill all:')}</Typography>
-                {[0.5, 1, 1.5, 2].map((units) => (
+                {[0.5, 1, 1.25, 1.5, 2].map((units) => (
                   <Button key={units} size="small" variant="outlined" onClick={change(() => actions.markAll(date, unmarked, units, siteId))} aria-label={t('Fill {units} for everyone', { units: formatUnits(units) })} sx={{ minWidth: 0, px: 1.25 }}>
                     {UNIT_LABELS[units]}
                   </Button>
@@ -294,7 +294,7 @@ export default function AttendanceTab({ month, onMonthChange, onAddWorkers }) {
       {!worker && month === monthOf(today) && !closed && todayUnmarked.length > 0 && (
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'center', mb: 1 }}>
           <Typography variant="caption" color="text.secondary">{todayMarked ? t('Fill the rest:') : t('Fill all:')}</Typography>
-          {[0.5, 1, 1.5, 2].map((units) => (
+          {[0.5, 1, 1.25, 1.5, 2].map((units) => (
             <Button key={units} size="small" variant="outlined" onClick={() => actions.markAll(today, todayUnmarked, units, siteId)} aria-label={t('Fill {units} for everyone today', { units: formatUnits(units) })} sx={{ minWidth: 0, px: 1.25 }}>{UNIT_LABELS[units]}</Button>
           ))}
         </Stack>

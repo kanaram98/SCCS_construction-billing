@@ -21,7 +21,7 @@ const pick = (record, fields) => Object.fromEntries(fields.map((field) => [field
 const sameMark = (a, b) => (!a && !b) || (a && b && a.units === b.units && a.wage === b.wage && (a.projectId || '') === (b.projectId || ''));
 
 function addLog(labour, entry, now) {
-  return { ...labour, log: [...(labour.log || []), { id: newId(), at: now.toISOString(), ...entry }] };
+  return { ...labour, log: [...(labour.log || []), { ...entry, id: newId(), at: now.toISOString() }] };
 }
 
 /** Bumps a record's version and updatedAt. */
@@ -45,10 +45,14 @@ export function assignToSite(labour, workerIds, siteId, now = new Date()) {
 
 export function markAttendance(labour, date, changes, now = new Date(), extra = {}) {
   if (isDateClosed(labour, date)) return labour;
-  return applyMarks(labour, date, changes.map(({ worker, units, projectId }) => ({
+  const marked = applyMarks(labour, date, changes.map(({ worker, units, projectId }) => ({
     workerId: worker.id,
     mark: units === null || units === undefined ? null : { units, wage: Number(worker.dailyWage) || 0, at: now.toISOString(), ...(projectId ? { projectId } : {}) }
   })), now, extra);
+  if (marked === labour) return labour;
+  // Work before the recorded joining date means the worker started earlier: the joining date moves back to it.
+  const earlier = new Set(changes.filter((change) => change.units !== null && change.units !== undefined).map((change) => change.worker.id));
+  return { ...marked, workers: marked.workers.map((entry) => earlier.has(entry.id) && entry.joinedOn && date < entry.joinedOn ? touch(entry, { joinedOn: date }, now) : entry) };
 }
 
 function applyMarks(labour, date, marks, now, extra) {
@@ -79,6 +83,35 @@ export function updateWorker(labour, workerId, patch, now = new Date(), extra = 
   if (WORKER_FIELDS.every((field) => JSON.stringify(before[field]) === JSON.stringify(after[field]))) return labour;
   return addLog({ ...labour, workers: labour.workers.map((entry) => entry.id === workerId ? touch(entry, patch, now) : entry) },
     { entity: 'worker', action: 'update', refId: workerId, workerId, before, after, ...extra }, now);
+}
+
+/**
+ * Gives the worker's already-filled days between `from` and `to` (inclusive) their current daily wage.
+ * Days in closed months are left alone. Logged as one entry listing each day's old and new wage, so it can be undone.
+ */
+export function repriceWorker(labour, workerId, { from, to }, now = new Date(), extra = {}) {
+  const worker = labour.workers.find((entry) => entry.id === workerId);
+  if (!worker || !from || !to) return labour;
+  const wage = Number(worker.dailyWage) || 0;
+  const repriced = [];
+  for (const [date, marks] of Object.entries(labour.attendance)) {
+    const mark = marks[workerId];
+    if (!mark || date < from || date > to || mark.wage === wage || isDateClosed(labour, date)) continue;
+    repriced.push({ date, before: mark.wage, after: wage });
+  }
+  if (!repriced.length) return labour;
+  repriced.sort((a, b) => a.date.localeCompare(b.date));
+  return addLog(setWages(labour, workerId, repriced.map(({ date, after }) => [date, after])),
+    { entity: 'worker', action: 'update', refId: workerId, workerId, before: pick(worker, WORKER_FIELDS), after: pick(worker, WORKER_FIELDS), from, to, repriced, ...extra }, now);
+}
+
+function setWages(labour, workerId, pairs) {
+  let attendance = labour.attendance;
+  for (const [date, wage] of pairs) {
+    const mark = attendance[date]?.[workerId];
+    if (mark) attendance = putMark(attendance, date, workerId, { ...mark, wage });
+  }
+  return { ...labour, attendance };
 }
 
 /** Moves a worker (with their attendance and payments) to the recycle bin. */
@@ -228,6 +261,10 @@ export function revertEntry(labour, entryId, now = new Date()) {
     if (entry.action === 'update' || entry.action === 'conflict') return updatePayment(labour, entry.refId, entry.before, now, extra);
   }
   if (entry.entity === 'worker') {
+    if (entry.repriced) {
+      const reverted = setWages(labour, entry.workerId, entry.repriced.filter(({ date }) => !isDateClosed(labour, date)).map(({ date, before }) => [date, before]));
+      return addLog(reverted, { ...entry, repriced: entry.repriced.map(({ date, before, after }) => ({ date, before: after, after: before })), revertOf: entry.id }, now);
+    }
     if (entry.action === 'create' || entry.action === 'restore') return deleteWorker(labour, entry.refId, now, extra);
     if (entry.action === 'delete') return restoreWorker(labour, entry.refId, now, extra);
     if (entry.action === 'update' || entry.action === 'conflict') return updateWorker(labour, entry.refId, entry.before, now, extra);

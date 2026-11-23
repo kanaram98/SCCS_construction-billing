@@ -864,3 +864,46 @@ describe('Expenses and Labour follow one project at a time', () => {
     expect(savedState().expenses.find((item) => item.id === 'e3').deletedAt).toBeFalsy(); // the other project is untouched
   });
 });
+
+describe('Changing a worker wage', () => {
+  const month = new Date().toISOString().slice(0, 7);
+  const STATE = {
+    ...SAMPLE_STATE,
+    labour: {
+      workers: [{ id: 'w1', name: 'Ramesh', dailyWage: 600, role: '', phone: '', active: true, joinedOn: '2026-01-01', leftOn: '', projectIds: [] }],
+      attendance: { [`${month}-01`]: { w1: { units: 1, wage: 600, at: '2026-11-01T00:00:00.000Z' } } },
+      payments: []
+    }
+  };
+
+  async function openEdit(user) {
+    await goTo(user, 'Labour');
+    await user.click(await screen.findByRole('tab', { name: 'Workers' }));
+    await user.click(await screen.findByRole('button', { name: 'Actions for Ramesh' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    const dialog = await screen.findByRole('dialog');
+    const wage = within(dialog).getByLabelText(/Daily wage/);
+    await user.clear(wage);
+    await user.type(wage, '700');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    return screen.findByRole('dialog');
+  }
+
+  it('asks about the filled days: new entries only keeps them, a range updates them', async () => {
+    const first = renderApp(STATE);
+    let dialog = await openEdit(first.user);
+    expect(within(dialog).getByText('What about the days already filled in the timesheet?')).toBeTruthy();
+    await first.user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(savedState().labour.workers[0].dailyWage).toBe(700));
+    expect(savedState().labour.attendance[`${month}-01`].w1.wage).toBe(600);
+  });
+
+  it('updates the filled days in the chosen range', async () => {
+    const { user } = renderApp(STATE);
+    const dialog = await openEdit(user);
+    await user.click(within(dialog).getByRole('radio', { name: 'Also update the filled days' }));
+    expect(within(dialog).getByText(/1 filled days will change to ₹700/)).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(savedState().labour.attendance[`${month}-01`].w1.wage).toBe(700));
+  });
+});

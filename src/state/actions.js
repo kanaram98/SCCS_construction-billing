@@ -585,6 +585,8 @@ function createLabourActions({ setData }) {
       return worker;
     },
     updateWorker: (workerId, patch) => apply(labourOps.updateWorker, workerId, patch),
+    /** Gives the worker's filled days in a date range the current daily wage. */
+    repriceWorker: (workerId, range) => apply(labourOps.repriceWorker, workerId, range),
     /** Moves a worker to the recycle bin (restorable for 30 days). */
     deleteWorker: (workerId) => apply(labourOps.deleteWorker, workerId),
     restoreWorker: (workerId) => apply(labourOps.restoreWorker, workerId),

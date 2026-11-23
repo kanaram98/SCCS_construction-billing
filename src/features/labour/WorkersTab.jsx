@@ -13,7 +13,7 @@ import EngineeringIcon from '@mui/icons-material/EngineeringOutlined';
 import { ActionMenu, EmptyState, useConfirm, useNotify } from '../../components/ui';
 import { useLabour, useLabourSite } from './useLabour.js';
 import { useCloud } from '../account/CloudProvider.jsx';
-import { localToday, unassignedWorkers, workerBalance, workerHasRecords, workerOnSite } from '../../domain/labour.js';
+import { localToday, unassignedWorkers, workerMarks, workerBalance, workerHasRecords, workerOnSite } from '../../domain/labour.js';
 import { useBilling } from '../../state/BillingContext.jsx';
 import { ResponsiveDialog } from '../../components/ui';
 import { formatCurrency } from '../../domain/formatters.js';
@@ -48,12 +48,13 @@ export default function WorkersTab() {
   const working = labour.workers.filter((worker) => worker.active && onSite(worker)).sort(byName);
   const left = labour.workers.filter((worker) => !worker.active && onSite(worker)).sort((a, b) => String(b.leftOn || '').localeCompare(String(a.leftOn || '')) || byName(a, b));
 
-  function save(values) {
+  function save(values, reprice) {
     if (editing === 'new') {
       actions.addWorker(values);
       notify(t('{name} added.', { name: values.name }), 'success');
     } else {
       actions.updateWorker(editing.id, values);
+      if (reprice) actions.repriceWorker(editing.id, reprice);
     }
     setEditing(null);
   }
@@ -188,7 +189,7 @@ export default function WorkersTab() {
           </Stack>
         )}
       </ResponsiveDialog>
-      <WorkerDialog open={Boolean(editing)} worker={editing === 'new' ? null : editing} projects={data.projects} defaultProjectId={siteId} onSave={save} onClose={() => setEditing(null)} />
+      <WorkerDialog open={Boolean(editing)} worker={editing === 'new' ? null : editing} marks={editing && editing !== 'new' ? workerMarks(allLabour, editing.id) : []} projects={data.projects} defaultProjectId={siteId} onSave={save} onClose={() => setEditing(null)} />
       <LabourPaymentDialog
         open={Boolean(paying)}
         worker={paying}

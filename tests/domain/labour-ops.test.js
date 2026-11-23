@@ -176,3 +176,38 @@ test('deleting all labour unlocks months and puts every payment and worker in th
   assert.ok(wiped.workers.every((worker) => worker.deletedAt));
   assert.ok(wiped.payments.every((payment) => payment.deletedAt));
 });
+
+test('a wage change reaches filled days only for the chosen range, skips closed months, and can be undone', () => {
+  const { labour: start, ramesh } = setup();
+  let labour = ops.markAttendance(start, '2026-10-30', [{ worker: ramesh, units: 1 }], at(1));
+  labour = ops.markAttendance(labour, '2026-11-02', [{ worker: ramesh, units: 1 }], at(2));
+  labour = ops.markAttendance(labour, '2026-11-03', [{ worker: ramesh, units: 2 }], at(3));
+  // Changing the wage alone leaves filled days as they were.
+  const raised = ops.updateWorker(labour, 'w1', { dailyWage: 700 }, at(10));
+  assert.equal(raised.attendance['2026-11-02'].w1.wage, 600);
+  // Then a range (October to today) re-prices the filled days in it.
+  const repriced = ops.repriceWorker(raised, 'w1', { from: '2026-10-01', to: '2026-11-10' }, at(10));
+  assert.deepEqual(['2026-10-30', '2026-11-02', '2026-11-03'].map((date) => repriced.attendance[date].w1.wage), [700, 700, 700]);
+  assert.equal(workerMonth(repriced, 'w1', '2026-11').earned, 2100);
+  // A narrower range leaves the rest.
+  const narrow = ops.repriceWorker(raised, 'w1', { from: '2026-11-01', to: '2026-11-10' }, at(10));
+  assert.equal(narrow.attendance['2026-10-30'].w1.wage, 600);
+  assert.equal(narrow.attendance['2026-11-03'].w1.wage, 700);
+  // Closed months stay as they were.
+  const closed = ops.closeMonth(raised, '2026-10', at(9));
+  assert.equal(ops.repriceWorker(closed, 'w1', { from: '2026-10-01', to: '2026-11-10' }, at(10)).attendance['2026-10-30'].w1.wage, 600);
+  // Undo puts every day back.
+  const undone = ops.revertEntry(repriced, repriced.log.at(-1).id, at(11));
+  assert.deepEqual(['2026-10-30', '2026-11-02', '2026-11-03'].map((date) => undone.attendance[date].w1.wage), [600, 600, 600]);
+  // Nothing to change: nothing logged.
+  assert.equal(ops.repriceWorker(repriced, 'w1', { from: '2026-10-01', to: '2026-11-10' }, at(12)), repriced);
+});
+
+test('marking attendance before the joining date moves the joining date back', () => {
+  const { labour: start, ramesh } = setup();
+  const joined = ops.updateWorker(start, 'w1', { joinedOn: '2026-11-01' }, at(1));
+  const back = ops.markAttendance(joined, '2026-08-15', [{ worker: ramesh, units: 1 }], at(2));
+  assert.equal(back.workers[0].joinedOn, '2026-08-15');
+  const later = ops.markAttendance(back, '2026-09-01', [{ worker: ramesh, units: 1 }], at(3));
+  assert.equal(later.workers[0].joinedOn, '2026-08-15');
+});

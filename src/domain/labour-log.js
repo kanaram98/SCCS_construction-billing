@@ -46,6 +46,7 @@ function workerChanges(before, after, t) {
   if (before.dailyWage !== after.dailyWage) lines.push(`${t('Daily wage')}: ${formatCurrency(before.dailyWage)} → ${formatCurrency(after.dailyWage)}`);
   if (before.role !== after.role) lines.push(`${t('Work')}: ${before.role || '—'} → ${after.role || '—'}`);
   if (before.phone !== after.phone) lines.push(`${t('Mobile')}: ${before.phone || '—'} → ${after.phone || '—'}`);
+  if (before.joinedOn !== after.joinedOn) lines.push(`${t('Joined')}: ${before.joinedOn || '—'} → ${after.joinedOn || '—'}`);
   if (before.active !== after.active) lines.push(after.active ? t('Marked as working') : t('Marked as left'));
   return lines;
 }
@@ -73,6 +74,10 @@ export function describeEntry(entry, { names, t, language = 'en' }) {
     return { title, lines: [name(entry.workerId), ...lines], workerIds: [entry.workerId] };
   }
   const lines = entry.action === 'update' ? workerChanges(entry.before, entry.after, t) : [];
+  if (entry.repriced?.length) {
+    const first = entry.repriced[0];
+    lines.push(t('{count} filled days: wage {from} → {to}', { count: entry.repriced.length, from: formatCurrency(first.before), to: formatCurrency(first.after) }));
+  }
   const worker = entry.after || entry.before || {};
   return {
     title,

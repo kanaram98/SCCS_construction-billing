@@ -131,6 +131,13 @@ export function liveLabour(labour) {
   };
 }
 
+/** A worker's marked days as [{ date, wage }], oldest first (what a wage change can re-price). */
+export function workerMarks(labour, workerId) {
+  return Object.keys(labour.attendance).sort()
+    .filter((date) => labour.attendance[date][workerId])
+    .map((date) => ({ date, wage: labour.attendance[date][workerId].wage, closed: isDateClosed(labour, date) }));
+}
+
 /** Whether a month has been closed (its attendance and payments are locked). */
 export const isMonthClosed = (labour, month) => Boolean(labour.closedMonths?.[month]);
 export const isDateClosed = (labour, date) => Boolean(date) && isMonthClosed(labour, date.slice(0, 7));
@@ -163,7 +170,8 @@ export function getWorkerErrors(values, { requireProject = false } = {}) {
   return {
     name: text(values.name) ? '' : tr('Enter the worker’s name.'),
     dailyWage: text(values.dailyWage) === '' ? tr('Enter the daily wage.') : (!Number.isFinite(wage) || wage < 0 ? tr('Enter a valid amount.') : ''),
-    projectIds: requireProject && !(values.projectIds || []).length ? tr('Choose the project this worker works on.') : ''
+    projectIds: requireProject && !(values.projectIds || []).length ? tr('Choose the project this worker works on.') : '',
+    joinedOn: values.joinedOn && values.joinedOn > localToday() ? tr('The joining date cannot be in the future.') : ''
   };
 }
 
