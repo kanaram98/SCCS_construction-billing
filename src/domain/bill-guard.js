@@ -127,20 +127,20 @@ export function canMoveToDraft(bill, { admin = false } = {}) {
 }
 
 /** Closes a ready bill after its payment is entered. `reason` explains a balance left unpaid. */
-export function submitBill(bill, { reason = '', now = new Date(), settledOn = '', settlement = null } = {}) {
+export function submitBill(bill, { reason = '', now = new Date(), settledOn = '', settlement = null, record = undefined } = {}) {
   if (!isReady(bill) || isCancelled(bill)) return bill;
   const day = /^\d{4}-\d{2}-\d{2}$/.test(settledOn) ? settledOn : now.toISOString().slice(0, 10);
   const kept = settlement && ['carry', 'discount', 'due'].includes(settlement.kind) && Number(settlement.amount) > 0
     ? { kind: settlement.kind, amount: Math.round(Number(settlement.amount) * 100) / 100, reason: String(settlement.reason || '').trim() }
     : undefined;
   const action = kept ? `submitted-${kept.kind}` : reason ? 'submitted-unpaid' : 'submitted';
-  return withAudit({ ...bill, status: 'submitted', submittedAt: now.toISOString(), settledOn: day, settlement: kept }, action, reason, now);
+  return withAudit({ ...bill, status: 'submitted', submittedAt: now.toISOString(), settledOn: day, settlement: kept, ...(record ? { record } : {}) }, action, reason, now);
 }
 
 /** The admin reopens a submitted bill (it goes back to ready); the reason is kept. */
 export function reopenSubmitted(bill, reason, now = new Date()) {
   if (!isSubmitted(bill)) return bill;
-  const { submittedAt: _at, settledOn: _settled, settlement: _settlement, ...rest } = bill;
+  const { submittedAt: _at, settledOn: _settled, settlement: _settlement, record: _record, ...rest } = bill;
   return withAudit({ ...rest, status: 'ready' }, 'reopened', reason, now);
 }
 

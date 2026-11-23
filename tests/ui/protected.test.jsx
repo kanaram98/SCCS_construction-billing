@@ -206,6 +206,15 @@ describe('Protected bills and prices', () => {
     expect(screen.queryByText('Bill 1 · Lake View Villa')).toBeNull(); // gone from the working list
     await user.click(screen.getByRole('tab', { name: /Submitted/ }));
     expect(await screen.findByText('Bill 1 · Lake View Villa')).toBeTruthy();
+    // What the bill was made with is saved with it and can be opened.
+    expect(savedState().bills[0].record).toMatchObject({ pricing: { kind: 'standard' } });
+    expect(savedState().bills[0].record.pricing.lines.length).toBeGreaterThan(0);
+    await user.click(await screen.findByRole('button', { name: 'Actions for bill 1' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Saved with this bill' }));
+    const record = await screen.findByRole('dialog');
+    expect(within(record).getByText(/Saved when the bill was submitted/)).toBeTruthy();
+    await user.click(within(record).getByRole('tab', { name: 'Rates' }));
+    expect(within(record).getByText(/Standard rates/)).toBeTruthy();
   });
 
   it('submitting with a discount records the settled date and lowers what is owed, not the total', async () => {

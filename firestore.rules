@@ -157,7 +157,7 @@ service cloud.firestore {
       return fields(recordKeys().concat(['number', 'date', 'projectName', 'clientId', 'client', 'clientPhone',
           'clientAddress', 'clientGstin', 'firstLevelName', 'secondLevelName', 'discount', 'taxRate',
           'gstEnabled', 'gstType', 'advance', 'payments', 'footer', 'sections']),
-          ['order', 'kind', 'isSample', 'projectId', 'raSeriesId', 'raNumber', 'convertedBillId', 'sourceEstimateId', 'advanceAdjustments', 'final', 'finalizedAt', 'name', 'firmSnapshot', 'status', 'readyAt', 'submittedAt', 'settledOn', 'settlement', 'quotationId', 'quotationLabel', 'billStyle', 'cancelled', 'cancelledAt', 'cancelReason', 'audit'])
+          ['order', 'kind', 'isSample', 'projectId', 'raSeriesId', 'raNumber', 'convertedBillId', 'sourceEstimateId', 'advanceAdjustments', 'final', 'finalizedAt', 'name', 'firmSnapshot', 'status', 'readyAt', 'submittedAt', 'settledOn', 'settlement', 'record', 'quotationId', 'quotationLabel', 'billStyle', 'cancelled', 'cancelledAt', 'cancelReason', 'audit'])
         && validMeta(id)
         && str(d.number, 30) && str(d.date, 10)
         && (!('kind' in d) || d.kind in ['bill', 'estimate', 'measurement'])
@@ -175,6 +175,7 @@ service cloud.firestore {
         && (!('final' in d) || d.final is bool) && optStr(d, 'finalizedAt', 40)
         && (!('advanceAdjustments' in d) || (d.advanceAdjustments is list && d.advanceAdjustments.size() <= 200))
         && (!('firmSnapshot' in d) || d.firmSnapshot is map)
+        && (!('record' in d) || d.record is map)
         && (!('status' in d) || d.status in ['draft', 'ready', 'submitted']) && optStr(d, 'readyAt', 40) && optStr(d, 'submittedAt', 40) && optStr(d, 'settledOn', 40)
         && (!('settlement' in d) || (d.settlement is map && d.settlement.kind in ['carry', 'discount', 'due'] && d.settlement.amount is number))
         && optStr(d, 'quotationId', 100) && optStr(d, 'quotationLabel', 200)

@@ -81,6 +81,7 @@ export function convertEstimateToBill(estimate, bills) {
     settledOn: undefined,
     settlement: undefined,
     firmSnapshot: undefined,
+    record: undefined,
     audit: undefined,
     advance: '',
     isSample: false,

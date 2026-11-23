@@ -21,6 +21,7 @@ import SendIcon from '@mui/icons-material/SendOutlined';
 import LockOpenIcon from '@mui/icons-material/LockOpen';
 import RestoreIcon from '@mui/icons-material/Restore';
 import PrintIcon from '@mui/icons-material/Print';
+import FolderIcon from '@mui/icons-material/FolderOpenOutlined';
 import Button from '@mui/material/Button';
 import { ActionMenu } from '../../components/ui';
 import { stageLabel } from './stageText.js';
@@ -100,6 +101,7 @@ export default function BillCard({ bill, summary, selected, note, ops }) {
             { label: t('Make a running bill of…'), icon: <RouteIcon fontSize="small" />, onClick: ops.onMove, hidden: estimate || status !== 'draft' || cancelled || !ops.canMove || !bill.projectId || Boolean(bill.raSeriesId) },
             { label: t('Payment reminder'), icon: <WhatsAppIcon fontSize="small" />, onClick: ops.onRemind, hidden: estimate || status !== 'ready' || !(summary.totals.balance > 0) },
             { label: t('Running bills of this work'), icon: <RouteIcon fontSize="small" />, onClick: ops.onTrail, hidden: !bill.raSeriesId },
+            { label: t('Saved with this bill'), icon: <FolderIcon fontSize="small" />, onClick: ops.onRecord, hidden: status !== 'submitted' },
             { label: t('Print / PDF'), icon: <PrintIcon fontSize="small" />, onClick: ops.onPrint },
             { label: t('Rename'), icon: <EditIcon fontSize="small" />, onClick: ops.onRename, hidden: state === 'submitted' || cancelled },
             { label: t('Duplicate'), icon: <ContentCopyIcon fontSize="small" />, onClick: ops.onDuplicate },

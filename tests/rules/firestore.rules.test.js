@@ -238,6 +238,9 @@ describe('what the contractor (your father) can and cannot do', () => {
     // the kind of record: a bill, an estimate or a measurement sheet
     await assertSucceeds(put(as(ADMIN), bill, { ...bill.data, version: bill.data.version + 6, updatedBy: ADMIN.uid, kind: 'measurement' }));
     await assertFails(put(as(ADMIN), bill, { ...bill.data, version: bill.data.version + 7, updatedBy: ADMIN.uid, kind: 'invoice' }));
+    // what a submitted bill keeps with it
+    await assertSucceeds(put(as(ADMIN), bill, { ...bill.data, version: bill.data.version + 8, updatedBy: ADMIN.uid, record: { savedAt: NOW, sheets: [], pricing: { kind: 'standard', lines: [] } } }));
+    await assertFails(put(as(ADMIN), bill, { ...bill.data, version: bill.data.version + 9, updatedBy: ADMIN.uid, record: 'x' }));
     const rate = find(docs, 'rates');
     await assertSucceeds(put(as(ADMIN), rate, { ...rate.data, version: rate.data.version + 1, updatedBy: ADMIN.uid, archived: true }));
     await assertFails(put(as(ADMIN), rate, { ...rate.data, version: rate.data.version + 2, updatedBy: ADMIN.uid, archived: 'yes' }));

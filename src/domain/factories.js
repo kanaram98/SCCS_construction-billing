@@ -112,6 +112,7 @@ export function duplicateBill(source, number) {
     settledOn: undefined,
     settlement: undefined,
     firmSnapshot: undefined,
+    record: undefined,
     cancelled: undefined,
     cancelledAt: undefined,
     cancelReason: undefined,

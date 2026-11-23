@@ -27,6 +27,7 @@ import { createWorker } from '../domain/labour.js';
 import * as labourOps from '../domain/labour-ops.js';
 import * as history from '../domain/history.js';
 import { backToDraft, markReady } from '../domain/bill-final.js';
+import { buildRecord } from '../domain/bill-record.js';
 import { isSubmitted, laterBillOf, attachToSeries, canTakePayment, cancelBill, deleteBlocker, isDraft, isEntryLocked, isFrozen, isReady, lockedFields, reopenSubmitted, restoreCancelled, submitBill } from '../domain/bill-guard.js';
 import { addLine, createQuotation, finalizeQuotation, isQuotationFinal, itemIds, newQuotationVersion, quotationLabel, quotedRates, removeLine, repriceBill, repriceDrafts, setLinePrice } from '../domain/quotations.js';
 import { convertEstimateToBill, createNextRunningBill, isBlankStarter, isSheet, nextNumberFor, nextRunningBlocker } from '../domain/bill-kinds.js';
@@ -209,7 +210,8 @@ function createBillActions({ data, setData }) {
     },
     /** Ready → submitted: the payment is in, the bill is closed and moves to the Submitted tab. `reason` explains any balance left unpaid. */
     submit(billId, reason = '', { settledOn = '', settlement = null } = {}) {
-      setData((current) => updateBillById(current, billId, (bill) => submitBill(bill, { reason, settledOn, settlement })));
+      // What the bill was made from (its measurement sheets and prices) is saved with it.
+      setData((current) => updateBillById(current, billId, (bill) => submitBill(bill, { reason, settledOn, settlement, record: buildRecord(bill, current) })));
     },
     /** The admin reopens the active submitted bill (back to ready), with a reason. */
     reopenSubmitted(billId, reason) {

@@ -160,6 +160,8 @@ export const billSchema = z.strictObject({
   finalizedAt: isoTime.optional(),
   /** Firm details as printed when the bill was made ready. */
   firmSnapshot: z.looseObject({}).optional(),
+  /** What a submitted bill was made from, saved when it was submitted (see domain/bill-record.js). */
+  record: z.looseObject({}).optional(),
   /** The quotation this bill or estimate is priced from, and its label (Q-0003 v2) saved with the bill. */
   quotationId: z.string().max(LIMITS.id).optional(),
   quotationLabel: short.optional(),

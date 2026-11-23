@@ -1625,5 +1625,13 @@ export default {
   'Choose a valid date range.': 'सही तारीख़ें चुनें।',
   '{count} filled days: wage {from} → {to}': '{count} भरे दिन: मज़दूरी {from} → {to}',
   'Joined': 'जुड़े',
-  'Back': 'वापस'
+  'Back': 'वापस',
+  'Saved with this bill': 'इस बिल के साथ सहेजा गया',
+  'Measurement sheet (deleted)': 'नाप शीट (हटाई गई)',
+  'In this bill': 'इस बिल में',
+  'No measurement sheet': 'कोई नाप शीट नहीं',
+  'This bill was entered directly, not from a measurement sheet.': 'यह बिल सीधे भरा गया था, नाप शीट से नहीं।',
+  'Standard rates (the works used in this bill)': 'सामान्य रेट (इस बिल में लगे काम)',
+  'This bill was submitted before records were saved, so this is put together from its entries.': 'यह बिल रिकॉर्ड सहेजने से पहले जमा हुआ था, इसलिए यह उसकी एंट्री से बनाया गया है।',
+  'Saved when the bill was submitted. It does not change if the measurement sheet or rates change later.': 'बिल जमा होते समय सहेजा गया। नाप शीट या रेट बाद में बदलें तो भी यह नहीं बदलता।'
 };

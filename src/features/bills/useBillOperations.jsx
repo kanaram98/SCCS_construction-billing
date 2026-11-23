@@ -17,6 +17,8 @@ import NewBillDialog from './NewBillDialog.jsx';
 import RunningBillOfDialog from './RunningBillOfDialog.jsx';
 import RunningTrailDialog from './RunningTrailDialog.jsx';
 import SubmitBillDialog from './SubmitBillDialog.jsx';
+import BillRecordDialog from './BillRecordDialog.jsx';
+import { recordOf } from '../../domain/bill-record.js';
 import BillDetailsCard from '../project/BillDetailsCard.jsx';
 import { BLOCKER_TEXT } from './stageText.js';
 
@@ -45,6 +47,7 @@ export function useBillOperations({ onNavigate }) {
   const [submitting, setSubmitting] = useState(null);
   const [attaching, setAttaching] = useState(null);
   const [detailing, setDetailing] = useState(null);
+  const [recording, setRecording] = useState(null);
   /** A stage change that needs a typed reason: { kind: 'draft' | 'reopen' | 'restore', bill }. */
   const [asking, setAsking] = useState(null);
 
@@ -179,6 +182,7 @@ export function useBillOperations({ onNavigate }) {
     onConvert: () => convert(bill),
     onNextRunningBill: () => nextRunning(bill),
     onTrail: () => setTrail(bill),
+    onRecord: () => setRecording(bill),
     onPrint: () => onNavigate(VIEWS.print, { billId: bill.id })
   });
 
@@ -193,6 +197,7 @@ export function useBillOperations({ onNavigate }) {
         onConfirm={(text) => { actions.bills.cancel(cancelling.id, text); notify(t('{name} cancelled.', { name: billLabel(cancelling, t) }), 'info'); }}
         onClose={() => setCancelling(null)}
       />
+      <BillRecordDialog bill={recording} record={recording ? recordOf(recording, { bills: [...data.bills, ...(data.sheets || [])], quotations: data.quotations }) : null} onClose={() => setRecording(null)} />
       <SubmitBillDialog
         open={Boolean(submitting)}
         balance={submitting ? getBillTotals(submitting, data.rates).balance : 0}

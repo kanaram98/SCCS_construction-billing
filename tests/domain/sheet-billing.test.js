@@ -1,3 +1,5 @@
+import { buildRecord, recordOf } from '../../src/domain/bill-record.js';
+import { submitBill, reopenSubmitted } from '../../src/domain/bill-guard.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBill, createMeasurement, createSheet } from '../../src/domain/factories.js';
@@ -102,4 +104,27 @@ test('only three draft bills can be open from one sheet; ready, cancelled and de
   assert.equal(draftBillsFromSheet(bills, sheet.id).length, 3);
   assert.equal(draftBillsFromSheet([sheet, make(), make({ status: 'ready' }), make({ cancelled: true }), make({ deletedAt: 'x' })], sheet.id).length, 1);
   assert.equal(draftBillsFromSheet([sheet, { ...createBill('9'), projectId: 'p1' }], sheet.id).length, 0); // a bill not made from the sheet
+});
+
+test('a submitted bill keeps its sheets and prices, and they survive the sheet being deleted', () => {
+  const sheet = makeSheet();
+  const [d1] = sheet.sections[0].areas[0].items;
+  let bill = { ...addFromSheet(createBill('1'), sheet, [d1.id], works), status: 'ready' };
+  const quotation = { id: 'q1', number: 'Q-0001', rev: 2, name: 'Villa', lines: works.map((work) => ({ rateId: work.id, name: work.name, unit: work.unit, type: work.type, rate: work.rate })) };
+  bill = { ...bill, quotationId: 'q1', quotationLabel: 'Q-0001 v2' };
+  const record = buildRecord(bill, { bills: [sheet, bill], quotations: [quotation] });
+  assert.equal(record.sheets.length, 1);
+  assert.deepEqual(record.sheets[0].rows.map((row) => [row.name, row.floor, row.room, row.used]), [['Door 1', 'Floor 1', 'Bedroom 1', true], ['Door 2', 'Floor 1', 'Bedroom 1', false]]);
+  assert.deepEqual([record.pricing.kind, record.pricing.label, record.pricing.lines.length], ['quotation', 'Q-0001 v2', 2]);
+  const submitted = submitBill(bill, { record });
+  assert.equal(submitted.record.sheets[0].rows.length, 2);
+  // The sheet and quotation are gone: the saved record is still there, unchanged.
+  assert.equal(recordOf(submitted, { bills: [submitted], quotations: [] }), submitted.record);
+  // An older bill with no record is put together from its entries.
+  const older = recordOf(bill, { bills: [bill], quotations: [] });
+  assert.equal(older.rebuilt, true);
+  assert.deepEqual(older.sheets[0].rows.map((row) => row.name), ['Door 1']);
+  assert.equal(older.pricing.kind, 'standard');
+  // Reopening drops the record; the next submit takes a fresh one.
+  assert.equal(reopenSubmitted(submitted, 'fix').record, undefined);
 });
