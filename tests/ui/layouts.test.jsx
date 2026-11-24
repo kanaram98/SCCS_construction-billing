@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { SAMPLE_STATE, renderApp } from './render-app.jsx';
 
 let captured = null;
@@ -267,5 +267,49 @@ describe('Measurement sheets', () => {
     await user.type(within(dialog).getByLabelText('Qty (sqm)'), '200');
     await user.click(within(dialog).getByRole('button', { name: 'Add measurement' }));
     expect(await within(dialog).findByText(/200.00 sqm/)).toBeTruthy();
+  });
+});
+
+describe('Tagging works to several measurements', () => {
+  const chipsOf = (dialog) => within(dialog).getAllByRole('button').filter((button) => button.hasAttribute('aria-pressed'));
+
+  it('Choose several ticks measurements (also by tap and hold) and rates them together; Reset all rates takes every work off', async () => {
+    const { user } = renderApp(withSheet());
+    await goTo(user, 'Measurements');
+    await user.click(await screen.findByRole('button', { name: 'Make a bill' }));
+    await chooseQuotation(user);
+    // Choosing several: tick both doors, rate them in one go.
+    await user.click(screen.getByRole('button', { name: 'Choose several' }));
+    expect(screen.queryByRole('button', { name: 'Add rate to Door 1' })).toBeNull(); // the per-row buttons step aside
+    await user.click(screen.getByText('Door 1')); // a tap on the row ticks it
+    await user.click(screen.getByText('Door 2'));
+    expect(screen.getByRole('checkbox', { name: 'Choose Door 1' }).checked).toBe(true);
+    expect(screen.getByText('2 selected')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Rate selected' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(chipsOf(dialog)[0]);
+    await user.click(within(dialog).getByRole('button', { name: 'Add 1 work' }));
+    expect(await screen.findByText('Entries for the new bill')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /^Add rate to Door/ }).length).toBe(2); // back to normal, both rated
+    expect(screen.getByText('2')).toBeTruthy();
+    // Reset all rates asks first, then clears every tag.
+    await user.click(screen.getByRole('button', { name: 'Reset all rates' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Reset all rates' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset all rates' }).disabled).toBe(true));
+    expect(screen.getByText('0')).toBeTruthy();
+  });
+
+  it('tap and hold on a measurement starts choosing', async () => {
+    const { user } = renderApp(withSheet());
+    await goTo(user, 'Measurements');
+    await user.click(await screen.findByRole('button', { name: 'Make a bill' }));
+    await chooseQuotation(user);
+    const row = screen.getByText('Door 2').closest('div[class*=MuiBox]');
+    fireEvent.pointerDown(row);
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    fireEvent.pointerUp(row);
+    expect(await screen.findByText('1 selected')).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'Choose Door 2' }).checked).toBe(true);
+    expect(screen.getByRole('checkbox', { name: 'Choose Door 1' }).checked).toBe(false);
   });
 });

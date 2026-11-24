@@ -1,13 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
 import Chip from '@mui/material/Chip';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import AddIcon from '@mui/icons-material/Add';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import { BottomActionBar, SelectField, useNotify } from '../../components/ui';
+import RestartAltIcon from '@mui/icons-material/RestartAlt';
+import ChecklistIcon from '@mui/icons-material/Checklist';
+import { BottomActionBar, SelectField, useConfirm, useNotify } from '../../components/ui';
 import { useBilling } from '../../state/BillingContext.jsx';
 import { isDraft } from '../../domain/bill-guard.js';
 import { billLabel } from '../../domain/bill-kinds.js';
@@ -21,6 +24,8 @@ import { tr as t, trn } from '../../i18n/translate.js';
 import AddWorksDialog from '../entry/AddWorksDialog.jsx';
 
 const STANDARD = 'standard';
+/** How long a finger is held on a measurement to start choosing several. */
+const HOLD_MS = 450;
 
 /**
  * The measurements of a sheet as a list, to tag quotation works to them (the "Rate" button on a row; "Rate for all" on a
@@ -32,11 +37,14 @@ const STANDARD = 'standard';
 export default function AssignRatesPage({ sheets, initialSheetId = '', draft = false, project = null, onBack, onCreated }) {
   const { data, bill: openBill, actions } = useBilling();
   const notify = useNotify();
+  const confirm = useConfirm();
   const [sheetId, setSheetId] = useState(sheets.some((entry) => entry.id === initialSheetId) ? initialSheetId : sheets[0].id);
   const sheet = sheets.find((entry) => entry.id === sheetId);
   const [target, setTarget] = useState(null); // { title, detail, ids, taken }
   const [draftQuotation, setDraftQuotation] = useState('');
   const [picks, setPicks] = useState({}); // draft only: measurement id → ids of the works tagged
+  const [selected, setSelected] = useState(null); // measurement ids ticked to rate together; null when not choosing
+  const hold = useRef({ timer: 0, fired: false });
 
   const projectId = draft ? (project?.id || sheet.projectId || '') : openBill.projectId;
   const projectQuotations = useMemo(() => quotationsOfProject(data.quotations, projectId), [data.quotations, projectId]);
@@ -101,6 +109,7 @@ export default function AssignRatesPage({ sheets, initialSheetId = '', draft = f
     if (draft) setPicks(next);
     notify(count ? t('{count} entries added from {sheet}.', { count, sheet: billLabel(sheet, t) }) : t('Those works are already on these measurements.'), count ? 'success' : 'info');
     setTarget(null);
+    setSelected(null);
   }
 
   function untag({ sectionId, areaId, item }) {
@@ -119,6 +128,45 @@ export default function AssignRatesPage({ sheets, initialSheetId = '', draft = f
     onCreated(made);
   }
 
+  /** Takes every work off every measurement of this sheet in the bill being made or edited. */
+  async function resetAll() {
+    const ok = await confirm({
+      title: t('Reset all rates?'),
+      message: draft ? t('Every work tagged on this sheet is taken off. The measurements are not changed.') : t('Every work tagged from this sheet is removed from this bill. The measurements are not changed.'),
+      confirmLabel: t('Reset all rates')
+    });
+    if (!ok) return;
+    if (draft) setPicks({});
+    else for (const entries of here.values()) for (const entry of entries) actions.entry.removeItem(entry.sectionId, entry.areaId, entry.item.id);
+    setSelected(null);
+    notify(t('All rates reset.'), 'info');
+  }
+
+  const choosing = selected !== null;
+  const allIds = groups.flatMap(({ areas }) => areas.flatMap(({ items }) => items.map((item) => item.id)));
+  const toggle = (ids, on) => setSelected((current) => {
+    const rest = (current || []).filter((id) => !ids.includes(id));
+    return on ? [...rest, ...ids] : rest;
+  });
+  const rateSelected = () => setTarget({ title: trn(selected.length, '{count} measurement selected', '{count} measurements selected'), detail: '', ids: selected, taken: [] });
+
+  /** Tap and hold a measurement to start choosing several; while choosing, a tap ticks or unticks it. */
+  const pressProps = (id) => (editable && ready ? {
+    onPointerDown: () => {
+      hold.current.fired = false;
+      clearTimeout(hold.current.timer);
+      hold.current.timer = setTimeout(() => { hold.current.fired = true; setSelected((current) => (current === null ? [id] : current)); }, HOLD_MS);
+    },
+    onPointerUp: () => clearTimeout(hold.current.timer),
+    onPointerLeave: () => clearTimeout(hold.current.timer),
+    onPointerCancel: () => clearTimeout(hold.current.timer),
+    onContextMenu: (event) => event.preventDefault(),
+    onClick: () => {
+      if (hold.current.fired) { hold.current.fired = false; return; }
+      if (choosing) toggle([id], !selected.includes(id));
+    }
+  } : {});
+
   const rowTarget = (item, detail) => ({ title: item.name, detail, ids: [item.id], taken: (here.get(item.id) || []).map((entry) => entry.item.rateId) });
 
   return (
@@ -136,10 +184,17 @@ export default function AssignRatesPage({ sheets, initialSheetId = '', draft = f
           : t('Tap Rate on a measurement to choose the works done on it. Each work becomes an entry in this bill, at the quotation price.')}
       </Typography>
 
+      {editable && (
+        <Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap', mb: 1.5 }}>
+          <Button size="small" variant={choosing ? 'contained' : 'outlined'} startIcon={<ChecklistIcon />} disabled={!ready} onClick={() => setSelected(choosing ? null : [])}>{choosing ? t('Stop choosing') : t('Choose several')}</Button>
+          <Button size="small" variant="outlined" color="warning" startIcon={<RestartAltIcon />} disabled={!total} onClick={resetAll}>{t('Reset all rates')}</Button>
+        </Stack>
+      )}
+
       {sheets.length > 1 && (
         <Stack direction="row" sx={{ gap: 0.75, flexWrap: 'wrap', mb: 1.5 }}>
           {sheets.map((entry) => (
-            <Chip key={entry.id} label={billLabel(entry, t)} color={entry.id === sheetId ? 'primary' : 'default'} variant={entry.id === sheetId ? 'filled' : 'outlined'} onClick={() => { setSheetId(entry.id); setPicks({}); }} />
+            <Chip key={entry.id} label={billLabel(entry, t)} color={entry.id === sheetId ? 'primary' : 'default'} variant={entry.id === sheetId ? 'filled' : 'outlined'} onClick={() => { setSheetId(entry.id); setPicks({}); setSelected(null); }} />
           ))}
         </Stack>
       )}
@@ -163,21 +218,25 @@ export default function AssignRatesPage({ sheets, initialSheetId = '', draft = f
           {areas.map(({ area, items }) => (
             <Paper key={area.id} variant="outlined" sx={{ mb: 1, overflow: 'hidden' }}>
               <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1, px: 1.25, py: 0.5, bgcolor: 'action.hover' }}>
-                <Typography variant="body2" sx={{ fontWeight: 650 }}>{area.name}</Typography>
-                {editable && <Button size="small" startIcon={<AddIcon />} disabled={!ready} onClick={() => setTarget({ title: area.name, detail: trn(items.length, '{count} measurement', '{count} measurements'), ids: items.map((item) => item.id), taken: [] })}>{t('Rate for all')}</Button>}
+                <Stack direction="row" sx={{ alignItems: 'center', minWidth: 0 }}>
+                  {choosing && <Checkbox size="small" checked={items.every((item) => selected.includes(item.id))} indeterminate={items.some((item) => selected.includes(item.id)) && !items.every((item) => selected.includes(item.id))} onChange={(event) => toggle(items.map((item) => item.id), event.target.checked)} slotProps={{ input: { 'aria-label': t('Choose all in {name}', { name: area.name }) } }} />}
+                  <Typography variant="body2" sx={{ fontWeight: 650 }}>{area.name}</Typography>
+                </Stack>
+                {editable && !choosing && <Button size="small" startIcon={<AddIcon />} disabled={!ready} onClick={() => setTarget({ title: area.name, detail: trn(items.length, '{count} measurement', '{count} measurements'), ids: items.map((item) => item.id), taken: [] })}>{t('Rate for all')}</Button>}
               </Stack>
               {items.map((item) => {
                 const rate = resolveRate(item, []);
                 const detail = `${describeMeasurement(item, rate)} → ${formatQuantity(getItemQuantity(item, rate), rate.type)} ${rate.unit}`;
                 const entries = here.get(item.id) || [];
                 return (
-                  <Box key={item.id} sx={{ px: 1.25, py: 0.75, borderTop: 1, borderColor: 'divider' }}>
+                  <Box key={item.id} {...pressProps(item.id)} sx={{ px: 1.25, py: 0.75, borderTop: 1, borderColor: 'divider', userSelect: 'none', WebkitTouchCallout: 'none', ...(choosing && selected.includes(item.id) ? { bgcolor: 'action.selected' } : {}), ...(choosing ? { cursor: 'pointer' } : {}) }}>
                     <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
+                      {choosing && <Checkbox size="small" checked={selected.includes(item.id)} tabIndex={-1} sx={{ p: 0.5, pointerEvents: 'none' }} slotProps={{ input: { 'aria-label': t('Choose {name}', { name: item.name }) } }} />}
                       <Box sx={{ minWidth: 0, flex: 1 }}>
                         <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>{item.name}</Typography>
                         <Typography variant="caption" color="text.secondary" noWrap component="div">{detail}</Typography>
                       </Box>
-                      {editable && <Button size="small" variant="contained" startIcon={<AddIcon />} disabled={!ready} onClick={() => setTarget(rowTarget(item, detail))} aria-label={t('Add rate to {name}', { name: item.name })}>{t('Rate')}</Button>}
+                      {editable && !choosing && <Button size="small" variant="contained" startIcon={<AddIcon />} disabled={!ready} onClick={() => setTarget(rowTarget(item, detail))} aria-label={t('Add rate to {name}', { name: item.name })}>{t('Rate')}</Button>}
                     </Stack>
                     {entries.length > 0 && (
                       <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap', mt: 0.5 }}>
@@ -200,13 +259,25 @@ export default function AssignRatesPage({ sheets, initialSheetId = '', draft = f
       ))}
 
       <BottomActionBar>
-        <Box sx={{ minWidth: 0 }}>
-          <Typography variant="caption" color="text.secondary" component="div" noWrap>{draft ? t('Entries for the new bill') : t('Entries in this bill')}</Typography>
-          <Typography variant="h6" color="primary" noWrap>{total}</Typography>
-        </Box>
-        {draft
-          ? <Button variant="contained" disabled={!total} onClick={create}>{t('Create bill')}</Button>
-          : <Button variant="contained" onClick={onBack}>{t('Done')}</Button>}
+        {choosing ? (
+          <>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="h6" color="primary" noWrap>{t('{count} selected', { count: selected.length })}</Typography>
+              <Button size="small" sx={{ p: 0, minWidth: 0 }} onClick={() => setSelected(selected.length === allIds.length ? [] : allIds)}>{selected.length === allIds.length ? t('Clear all') : t('Select all')}</Button>
+            </Box>
+            <Button variant="contained" startIcon={<AddIcon />} disabled={!selected.length} onClick={rateSelected}>{t('Rate selected')}</Button>
+          </>
+        ) : (
+          <>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="caption" color="text.secondary" component="div" noWrap>{draft ? t('Entries for the new bill') : t('Entries in this bill')}</Typography>
+              <Typography variant="h6" color="primary" noWrap>{total}</Typography>
+            </Box>
+            {draft
+              ? <Button variant="contained" disabled={!total} onClick={create}>{t('Create bill')}</Button>
+              : <Button variant="contained" onClick={onBack}>{t('Done')}</Button>}
+          </>
+        )}
       </BottomActionBar>
 
       {target && (

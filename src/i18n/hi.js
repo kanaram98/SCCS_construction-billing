@@ -1633,5 +1633,18 @@ export default {
   'This bill was entered directly, not from a measurement sheet.': 'यह बिल सीधे भरा गया था, नाप शीट से नहीं।',
   'Standard rates (the works used in this bill)': 'सामान्य रेट (इस बिल में लगे काम)',
   'This bill was submitted before records were saved, so this is put together from its entries.': 'यह बिल रिकॉर्ड सहेजने से पहले जमा हुआ था, इसलिए यह उसकी एंट्री से बनाया गया है।',
-  'Saved when the bill was submitted. It does not change if the measurement sheet or rates change later.': 'बिल जमा होते समय सहेजा गया। नाप शीट या रेट बाद में बदलें तो भी यह नहीं बदलता।'
+  'Saved when the bill was submitted. It does not change if the measurement sheet or rates change later.': 'बिल जमा होते समय सहेजा गया। नाप शीट या रेट बाद में बदलें तो भी यह नहीं बदलता।',
+  'Reset all rates': 'सारे रेट हटाएँ',
+  'Reset all rates?': 'सारे रेट हटाएँ?',
+  'Every work tagged on this sheet is taken off. The measurements are not changed.': 'इस शीट पर लगे सारे काम हट जाएँगे। नाप नहीं बदलेगी।',
+  'Every work tagged from this sheet is removed from this bill. The measurements are not changed.': 'इस शीट से लगे सारे काम इस बिल से हट जाएँगे। नाप नहीं बदलेगी।',
+  'All rates reset.': 'सारे रेट हटा दिए।',
+  'Choose several': 'कई चुनें',
+  'Stop choosing': 'चुनना बंद करें',
+  '{count} measurement selected': '{count} नाप चुनी',
+  '{count} measurements selected': '{count} नाप चुनी',
+  'Clear all': 'सब हटाएँ',
+  'Rate selected': 'चुनी हुई पर रेट लगाएँ',
+  'Choose all in {name}': '{name} में सब चुनें',
+  'Choose {name}': '{name} चुनें'
 };
