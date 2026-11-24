@@ -306,6 +306,18 @@ export function workerMonth(labour, workerId, month) {
   };
 }
 
+/**
+ * How a month's wages add up, e.g. "4P, 4 × ₹100 = ₹400". A worker whose wage changed during the month shows each rate:
+ * "2P × ₹100 + 2P × ₹120 = ₹440". Empty when nothing was earned.
+ */
+export function wageFormula(summary) {
+  const byWage = new Map();
+  for (const mark of summary.marks || []) if (mark && mark.units > 0) byWage.set(mark.wage, (byWage.get(mark.wage) || 0) + mark.units);
+  if (!byWage.size) return '';
+  const parts = [...byWage].map(([wage, units]) => `${roundTo2(units)} × ${formatCurrency(wage)}`);
+  return `${formatUnits(summary.units)}, ${parts.join(' + ')} = ${formatCurrency(summary.earned)}`;
+}
+
 /** How many times each mark was given, keyed by units: { 0: 2, 1: 20, 2: 3 } (A ×2, 1P ×20, 2P ×3). */
 export function countMarks(unitsList) {
   const counts = {};

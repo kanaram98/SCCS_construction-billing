@@ -21,7 +21,7 @@ import { EmptyState, ResponsiveDialog } from '../../components/ui';
 import { useBilling } from '../../state/BillingContext.jsx';
 import { useUndoable } from '../../hooks/useUndoable.js';
 import {
-  ATTENDANCE_UNITS, dayLabel, daySummary, formatUnits,
+  ATTENDANCE_UNITS, dayLabel, daySummary, formatUnits, wageFormula,
   isDateClosed, labourOfSite, localToday, markedElsewhere, monthOf, shiftDate, workerMonth, workerOnSite
 } from '../../domain/labour.js';
 import { formatCurrency } from '../../domain/formatters.js';
@@ -282,7 +282,7 @@ export default function AttendanceTab({ month, onMonthChange, onAddWorkers }) {
         <Typography variant="body2" sx={{ mb: 1 }}>
           <strong>{worker.name}</strong>{': '}
           {t('{units} · {days} days · {absent} absent', { units: formatUnits(workerSummary.units), days: workerSummary.days, absent: workerSummary.absent })}
-          {' · '}{formatCurrency(workerSummary.earned)}
+          {' · '}{wageFormula(workerSummary) || formatCurrency(workerSummary.earned)}
         </Typography>
       ) : (
         month === monthOf(today) && !closed && (

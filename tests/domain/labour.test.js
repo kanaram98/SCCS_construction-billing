@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createLabourState, createWorker, liveLabour, daySummary, daysOfMonth, formatUnits, monthReport, normalizeLabour,
-  calendarWeeks, monthPayments, putMark, registerCell, purgeWorker, shiftDate, shiftMonth, workerBalance, workerMonth
+  calendarWeeks, monthPayments, putMark, registerCell, purgeWorker, shiftDate, shiftMonth, wageFormula, workerBalance, workerMonth
 } from '../../src/domain/labour.js';
 import { hydrateState } from '../../src/domain/app-state.js';
 
@@ -214,4 +214,11 @@ test('a quarter more (1¼P = 1.25) is an attendance choice and is paid as 1.25 d
   const month = workerMonth({ workers: [ramesh], attendance, payments: [] }, 'w1', '2026-11');
   assert.equal(month.units, 1.25);
   assert.equal(month.earned, 750); // 600 × 1.25
+});
+
+test('the month line shows how the wages add up, one rate or several', () => {
+  const marks = (list) => ({ workerId: 'w1', units: list.reduce((sum, [units]) => sum + units, 0), earned: list.reduce((sum, [units, wage]) => sum + units * wage, 0), marks: list.map(([units, wage]) => ({ units, wage })) });
+  assert.equal(wageFormula(marks([[1, 100], [1, 100], [2, 100]])), '4P, 4 × ₹100 = ₹400');
+  assert.equal(wageFormula(marks([[1, 100], [1, 100], [1, 120], [1, 120]])), '4P, 2 × ₹100 + 2 × ₹120 = ₹440');
+  assert.equal(wageFormula(marks([[0, 100]])), '');
 });
