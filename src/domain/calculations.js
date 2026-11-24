@@ -45,8 +45,10 @@ export function groupItemLines(items, rates) {
   for (const item of items || []) {
     if (isUnpriced(item)) continue; // a measurement with no work yet is not on the bill
     const rate = resolveRate(item, rates);
-    const key = `${item.rateId || item.name || ''}|${rate.unit || ''}|${nonNegativeNumber(rate.rate)}`;
-    const group = groups.get(key) || { key, rateId: item.rateId, name: rate.name || item.name, unit: rate.unit || '', rate: nonNegativeNumber(rate.rate), type: rate.type, quantity: 0, items: [] };
+    const label = String(item.group || '').trim(); // entries given different group names stay in separate lines
+    const key = `${item.rateId || item.name || ''}|${rate.unit || ''}|${nonNegativeNumber(rate.rate)}|${label}`;
+    const workName = rate.name || item.name;
+    const group = groups.get(key) || { key, rateId: item.rateId, name: label ? `${workName} – ${label}` : workName, workName, label, unit: rate.unit || '', rate: nonNegativeNumber(rate.rate), type: rate.type, quantity: 0, items: [] };
     group.quantity += getItemQuantity(item, rate);
     group.items.push(item);
     groups.set(key, group);
@@ -158,7 +160,7 @@ export function aggregateItemTotals(bill, rates) {
       // A room-style bill adds up room by room, so the item totals are the sum of the room lines and tie to the bill.
       groupItemLines(area.items, rates).forEach((line) => {
         const key = line.rateId || line.name || `item-${grouped.size}`;
-        const group = grouped.get(key) || { name: line.name, unit: line.unit, type: line.type, rate: line.rate, quantity: 0, amount: 0 };
+        const group = grouped.get(key) || { name: line.workName || line.name, unit: line.unit, type: line.type, rate: line.rate, quantity: 0, amount: 0 };
         group.quantity += line.quantity;
         group.amount += line.amount;
         grouped.set(key, group);

@@ -43,6 +43,7 @@ export default function AssignRatesPage({ sheets, initialSheetId = '', draft = f
   const [target, setTarget] = useState(null); // { title, detail, ids, taken }
   const [draftQuotation, setDraftQuotation] = useState('');
   const [picks, setPicks] = useState({}); // draft only: measurement id → ids of the works tagged
+  const [labels, setLabels] = useState({}); // draft only: `${measurement id}|${work id}` → group name
   const [selected, setSelected] = useState(null); // measurement ids ticked to rate together; null when not choosing
   const hold = useRef({ timer: 0, fired: false });
 
@@ -76,12 +77,15 @@ export default function AssignRatesPage({ sheets, initialSheetId = '', draft = f
       for (const area of section.areas || []) {
         for (const measurement of area.items || []) {
           const works = (picks[measurement.id] || []).map((id) => quoted.find((rate) => rate.id === id)).filter(Boolean);
-          if (works.length) collect(addFromSheet(createBill('0'), sheet, [measurement.id], works).sections);
+          for (const work of works) collect(addFromSheet(createBill('0'), sheet, [measurement.id], [work], labels[`${measurement.id}|${work.id}`]).sections);
         }
       }
     }
     return map;
-  }, [draft, openBill.sections, sheet, sheetId, picks, quoted]);
+  }, [draft, openBill.sections, sheet, sheetId, picks, labels, quoted]);
+
+  /** Group names already used here, offered again so the same name is easy to type. */
+  const groupNames = useMemo(() => [...new Set([...here.values()].flat().map((entry) => entry.item.group).filter(Boolean))], [here]);
 
   const groups = useMemo(() => (sheet.sections || []).map((section) => ({
     section,
@@ -94,19 +98,22 @@ export default function AssignRatesPage({ sheets, initialSheetId = '', draft = f
   const ready = !draft || Boolean(draftChoice);
   const locked = total > 0;
 
-  function assign(rateIds) {
+  function assign(rateIds, group = '') {
     let count = 0;
     const next = { ...picks };
+    const nextLabels = { ...labels };
     for (const id of target.ids) {
       // A work already tagged to a measurement is not added to it twice.
       const have = (here.get(id) || []).map((entry) => entry.item.rateId);
       const missing = rateIds.filter((rateId) => !have.includes(rateId));
       if (!missing.length) continue;
       count += missing.length;
-      if (draft) next[id] = [...(next[id] || []), ...missing];
-      else actions.entry.addFromSheet(sheetId, [id], missing);
+      if (draft) {
+        next[id] = [...(next[id] || []), ...missing];
+        if (group) for (const rateId of missing) nextLabels[`${id}|${rateId}`] = group;
+      } else actions.entry.addFromSheet(sheetId, [id], missing, group);
     }
-    if (draft) setPicks(next);
+    if (draft) { setPicks(next); setLabels(nextLabels); }
     notify(count ? t('{count} entries added from {sheet}.', { count, sheet: billLabel(sheet, t) }) : t('Those works are already on these measurements.'), count ? 'success' : 'info');
     setTarget(null);
     setSelected(null);
@@ -118,7 +125,11 @@ export default function AssignRatesPage({ sheets, initialSheetId = '', draft = f
   }
 
   function create() {
-    const list = Object.entries(picks).filter(([, rateIds]) => rateIds.length).map(([measurementId, rateIds]) => ({ measurementId, rateIds }));
+    const list = Object.entries(picks).filter(([, rateIds]) => rateIds.length).map(([measurementId, rateIds]) => ({
+      measurementId,
+      rateIds,
+      groups: Object.fromEntries(rateIds.filter((rateId) => labels[`${measurementId}|${rateId}`]).map((rateId) => [rateId, labels[`${measurementId}|${rateId}`]]))
+    }));
     const made = actions.bills.createFromSheet({ project, sheetId, quotationId, picks: list });
     if (!made) {
       notify(t('This sheet already has {count} draft bills. Finish or delete one to make a new bill.', { count: MAX_DRAFTS_PER_SHEET }), 'warning');
@@ -136,7 +147,7 @@ export default function AssignRatesPage({ sheets, initialSheetId = '', draft = f
       confirmLabel: t('Reset all rates')
     });
     if (!ok) return;
-    if (draft) setPicks({});
+    if (draft) { setPicks({}); setLabels({}); }
     else for (const entries of here.values()) for (const entry of entries) actions.entry.removeItem(entry.sectionId, entry.areaId, entry.item.id);
     setSelected(null);
     notify(t('All rates reset.'), 'info');
@@ -194,7 +205,7 @@ export default function AssignRatesPage({ sheets, initialSheetId = '', draft = f
       {sheets.length > 1 && (
         <Stack direction="row" sx={{ gap: 0.75, flexWrap: 'wrap', mb: 1.5 }}>
           {sheets.map((entry) => (
-            <Chip key={entry.id} label={billLabel(entry, t)} color={entry.id === sheetId ? 'primary' : 'default'} variant={entry.id === sheetId ? 'filled' : 'outlined'} onClick={() => { setSheetId(entry.id); setPicks({}); setSelected(null); }} />
+            <Chip key={entry.id} label={billLabel(entry, t)} color={entry.id === sheetId ? 'primary' : 'default'} variant={entry.id === sheetId ? 'filled' : 'outlined'} onClick={() => { setSheetId(entry.id); setPicks({}); setLabels({}); setSelected(null); }} />
           ))}
         </Stack>
       )}
@@ -244,7 +255,7 @@ export default function AssignRatesPage({ sheets, initialSheetId = '', draft = f
                           const entryRate = resolveRate(entry.item, []);
                           return (
                             <Chip key={entry.item.id} size="small" color="primary" variant="outlined"
-                              label={`${entry.item.name} · ${formatQuantity(getItemQuantity(entry.item, entryRate), entryRate.type)} ${entryRate.unit} · ${formatCurrency(getLineAmount(entry.item, entryRate))}`}
+                              label={`${entry.item.name}${entry.item.group ? ` (${entry.item.group})` : ''} · ${formatQuantity(getItemQuantity(entry.item, entryRate), entryRate.type)} ${entryRate.unit} · ${formatCurrency(getLineAmount(entry.item, entryRate))}`}
                               onDelete={editable ? () => untag(entry) : undefined} />
                           );
                         })}
@@ -281,7 +292,7 @@ export default function AssignRatesPage({ sheets, initialSheetId = '', draft = f
       </BottomActionBar>
 
       {target && (
-        <AddWorksDialog title={target.title} measurement={target.detail} rates={quoted.filter((rate) => !target.taken.includes(rate.id))} onAdd={assign} onClose={() => setTarget(null)} />
+        <AddWorksDialog title={target.title} measurement={target.detail} rates={quoted.filter((rate) => !target.taken.includes(rate.id))} onAdd={assign} groupNames={groupNames} onClose={() => setTarget(null)} />
       )}
     </section>
   );

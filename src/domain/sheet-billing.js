@@ -48,8 +48,10 @@ export function sheetMeasurements(sheet) {
  * @param {object} sheet the measurement sheet
  * @param {string[]} measurementIds measurements of the sheet
  * @param {object[]} works priced work items (rates) to assign to each of them
+ * @param {string} [group] an optional group name: entries with different group names are not added into one bill line
  */
-export function addFromSheet(bill, sheet, measurementIds, works) {
+export function addFromSheet(bill, sheet, measurementIds, works, group = '') {
+  const label = String(group || '').trim().slice(0, 60);
   const chosen = new Set(measurementIds);
   let sections = bill.sections || [];
   for (const { section, area, item } of sheetMeasurements(sheet)) {
@@ -73,7 +75,8 @@ export function addFromSheet(bill, sheet, measurementIds, works) {
       calcUnit: item.type === 'direct' && item.unit !== work.unit ? item.unit : '',
       note: item.name,
       measurementId: item.id,
-      sheetId: sheet.id
+      sheetId: sheet.id,
+      ...(label ? { group: label } : {})
     }));
     targetArea = { ...targetArea, items: [...targetArea.items, ...entries] };
     target = { ...target, areas: target.areas.map((entry) => (entry.id === targetArea.id ? targetArea : entry)) };

@@ -312,4 +312,17 @@ describe('Tagging works to several measurements', () => {
     expect(screen.getByRole('checkbox', { name: 'Choose Door 2' }).checked).toBe(true);
     expect(screen.getByRole('checkbox', { name: 'Choose Door 1' }).checked).toBe(false);
   });
+
+  it('a group name given while rating shows on the measurement and stays with the entry', async () => {
+    const { user } = renderApp(withSheet());
+    await goTo(user, 'Measurements');
+    await user.click(await screen.findByRole('button', { name: 'Make a bill' }));
+    await chooseQuotation(user);
+    await user.click(screen.getByRole('button', { name: 'Add rate to Door 1' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(chipsOf(dialog)[0]);
+    await user.type(within(dialog).getByLabelText('Group name (optional)'), 'Door frames');
+    await user.click(within(dialog).getByRole('button', { name: 'Add 1 work' }));
+    expect(await screen.findByText(/(Door frames)/)).toBeTruthy();
+  });
 });

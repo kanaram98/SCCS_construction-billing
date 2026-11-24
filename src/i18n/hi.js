@@ -1646,5 +1646,7 @@ export default {
   'Clear all': 'सब हटाएँ',
   'Rate selected': 'चुनी हुई पर रेट लगाएँ',
   'Choose all in {name}': '{name} में सब चुनें',
-  'Choose {name}': '{name} चुनें'
+  'Choose {name}': '{name} चुनें',
+  'Group name (optional)': 'ग्रुप का नाम (ज़रूरी नहीं)',
+  'Measurements with the same work and price are added into one bill line. Give them different group names (like Doors and Door frames) to keep them as separate lines.': 'एक ही काम और रेट वाली नाप बिल की एक लाइन में जुड़ जाती है। उन्हें अलग लाइन रखने के लिए अलग ग्रुप नाम दें (जैसे दरवाज़े और चौखट)।'
 };

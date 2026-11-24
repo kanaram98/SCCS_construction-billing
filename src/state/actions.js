@@ -94,7 +94,7 @@ function createBillActions({ data, setData }) {
     /**
      * Makes a whole new bill from a measurement sheet in one go, when the contractor confirms it: the bill gets the
      * quotation chosen, and one entry for every chosen work on every chosen measurement. Nothing exists before this call.
-     * @param {{ project?: object, sheetId: string, quotationId?: string, picks: { measurementId: string, rateIds: string[] }[] }} options
+     * @param {{ project?: object, sheetId: string, quotationId?: string, picks: { measurementId: string, rateIds: string[], groups?: Record<string, string> }[] }} options
      */
     createFromSheet({ project, sheetId, quotationId, picks }) {
       const sheet = data.bills.find((entry) => entry.id === sheetId);
@@ -107,7 +107,7 @@ function createBillActions({ data, setData }) {
       const order = new Map(sheetMeasurements(sheet).map(({ item }, index) => [item.id, index]));
       for (const pick of [...picks].sort((x, y) => (order.get(x.measurementId) ?? 0) - (order.get(y.measurementId) ?? 0))) {
         const works = pick.rateIds.map((id) => priced.find((entry) => entry.id === id)).filter(Boolean);
-        if (works.length) bill = addFromSheet(bill, sheet, [pick.measurementId], works);
+        for (const work of works) bill = addFromSheet(bill, sheet, [pick.measurementId], [work], pick.groups?.[work.id]);
       }
       place(bill, starter);
       return bill;
@@ -300,14 +300,14 @@ function createEntryActions({ data, bill, setData }) {
       return item;
     },
     /** Makes entries in the open bill from measurements of a sheet: one per measurement and work, on the sheet's numbers. */
-    addFromSheet(sheetId, measurementIds, rateIds) {
+    addFromSheet(sheetId, measurementIds, rateIds, group = '') {
       const sheet = data.bills.find((entry) => entry.id === sheetId);
       if (!sheet || !measurementIds.length) return;
       const quotation = data.quotations.find((entry) => entry.id === bill.quotationId);
       const priced = quotedRates(data.rates, quotation);
       const works = rateIds.map((id) => priced.find((entry) => entry.id === id)).filter(Boolean);
       if (!works.length) return;
-      updateBill((current) => addFromSheet(current, sheet, measurementIds, works));
+      updateBill((current) => addFromSheet(current, sheet, measurementIds, works, group));
     },
     /** A measurement with no work yet (price it later). */
     addMeasurement(sectionId, areaId, spec, values) {

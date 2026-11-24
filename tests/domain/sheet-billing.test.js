@@ -128,3 +128,24 @@ test('a submitted bill keeps its sheets and prices, and they survive the sheet b
   // Reopening drops the record; the next submit takes a fresh one.
   assert.equal(reopenSubmitted(submitted, 'fix').record, undefined);
 });
+
+test('the same work at the same price stays in separate bill lines when the entries have different group names', async () => {
+  const { groupItemLines, aggregateItemTotals } = await import('../../src/domain/calculations.js');
+  const sheet = makeSheet();
+  const [d1, d2] = sheet.sections[0].areas[0].items;
+  let bill = addFromSheet(createBill('1'), sheet, [d1.id], [works[0]], 'Doors');
+  bill = addFromSheet(bill, sheet, [d2.id], [works[0]], ' Door frames ');
+  const plain = addFromSheet(bill, sheet, [d1.id], [works[1]]);
+  const items = bill.sections[0].areas[0].items;
+  assert.deepEqual(items.map((entry) => entry.group), ['Doors', 'Door frames']);
+  const lines = groupItemLines(items, works);
+  assert.deepEqual(lines.map((line) => line.name), ['Granite door fitting – Doors', 'Granite door fitting – Door frames']);
+  assert.equal(getBillTotals({ ...bill, billStyle: 'room' }, works).subtotal, 50 * 50 + 40 * 50);
+  // Without group names the same work is one line, and an ungrouped entry has no group field.
+  const merged = groupItemLines(items.map((entry) => ({ ...entry, group: undefined })), works);
+  assert.equal(merged.length, 1);
+  assert.equal('group' in plain.sections[0].areas[0].items[2], false);
+  // The bill's item totals still name the work, not the group.
+  const totals = aggregateItemTotals({ ...bill, billStyle: 'room' }, works);
+  assert.deepEqual(totals.map((entry) => [entry.name, entry.amount]), [['Granite door fitting', 4500]]);
+});
