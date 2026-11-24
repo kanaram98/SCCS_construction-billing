@@ -3,6 +3,7 @@ import { repository } from '../services/repository.js';
 import { selectActiveBill } from '../domain/app-state.js';
 import { isSheet, visibleBills } from '../domain/bill-kinds.js';
 import { liveState, recordChanges } from '../domain/history.js';
+import { createBill } from '../domain/factories.js';
 import { createActions } from './actions.js';
 
 export const SAVE_STATUS = Object.freeze({
@@ -49,7 +50,14 @@ export function useBillingStore() {
     return next === live ? current : recordChanges(current, next, new Date());
   }), []);
 
-  const bill = selectActiveBill(live);
+  // Screens always have a bill to work in. If none is left (every bill deleted, here or on another phone), a blank one is
+  // used at once and then saved, so nothing has to cope with a missing bill.
+  const [spare] = useState(() => createBill('1'));
+  const bill = selectActiveBill(live) || spare;
+  const noBills = live.bills.length === 0;
+  useEffect(() => {
+    if (noBills) setData((current) => (current.bills.length ? current : { ...current, bills: [spare], activeBillId: spare.id }));
+  }, [noBills, spare, setData]);
   const actions = createActions({ data: live, bill, setData, setRaw });
 
   return { data, raw, bill, actions, saveStatus, storageError };
